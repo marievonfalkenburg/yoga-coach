@@ -3,155 +3,222 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yoga Coach</title>
+<title>Lumi Yoga</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --grund: #f6f1ea; --karte: #fffdfa; --text: #2f2a33; --leise: #8a8290; --rand: #e8e0d6;
-    --ich: #f2a488; --ich-hell: #fbdccd; --coach: #9fd8bf; --linie: #2f2a33;
-  }
+  :root { --grund:#241612; --karte:#33211b; --text:#efe4d6; --leise:#b9a195; --rand:#5b3d33; --linie:#4a3029;
+          --ich:#cf8a6c; --coach:#9cae8f; --salbei:#a9b89a; --warm:#e09a73; --titel:"Gloock",Georgia,serif; }
   * { box-sizing: border-box; }
-  body { font-family: "DM Sans", system-ui, sans-serif; background: var(--grund); color: var(--text);
-         margin: 0 auto; max-width: 1280px; padding: 20px 24px; text-align: center; }
-  h1, h2 { font-family: Fraunces, Georgia, serif; font-weight: 500; }
-  h1 { font-size: 1.4rem; margin: 0 0 10px; display: flex; gap: 10px; align-items: center; }
-  h3 { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--leise); margin: 0 0 6px; }
-  button, select, input { font: inherit; color: var(--text); background: var(--karte); border: 1px solid var(--rand);
-                          border-radius: 999px; padding: 9px 18px; }
-  button { cursor: pointer; }
-  button:hover { border-color: var(--ich); background: var(--ich-hell); }
-  button:disabled { opacity: .5; cursor: default; }
-  .karte, .kachel { background: var(--karte); border-radius: 24px; box-shadow: 0 6px 24px rgba(60,40,30,.07); }
-  .start-karte { max-width: 460px; margin: 4vh auto 20px; padding: 32px; }
-  .start-karte h2 { font-size: 2rem; margin: 0 0 4px; }
-  .start-karte p { color: var(--leise); margin: 0 0 20px; }
-  .start-karte label { display: block; text-align: left; font-size: .85rem; color: var(--leise); margin-bottom: 14px; }
-  .start-karte input, .start-karte select { display: block; width: 100%; margin-top: 4px; color: var(--text); }
-  #start { width: 100%; background: var(--text); color: #fff; border: 0; font-weight: 700; padding: 14px; margin-top: 8px; }
-  #start:hover { background: #4a4252; }
-  #probe { margin-bottom: 8px; font-size: .85rem; }
-  body.laeuft .start-karte { display: none; }
-  .raster { display: none; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
-  body.aktiv .raster { display: grid; }
-  @media (max-width: 800px) { body.aktiv .raster { grid-template-columns: 1fr; } }
-  .bild { position: relative; border-radius: 28px; overflow: hidden; background: #2f2a33; }
-  #buehne { position: relative; transform: scaleX(-1); }
-  video { display: block; width: 100%; }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #feedback { position: absolute; left: 16px; right: 16px; bottom: 16px; margin: 0; padding: 16px 22px;
-              border-radius: 20px; background: rgba(255,253,250,.94); font-size: 2rem; font-weight: 700; }
-  #feedback:empty { display: none; }
-  .kachel { padding: 12px; margin-bottom: 10px; }
-  #pose { font-size: 2rem; margin: 0; }
-  #zeit { font-size: 1.3rem; margin: 2px 0 0; color: var(--leise); }
-  svg { display: block; margin: 0 auto; overflow: visible; font-family: inherit; }
-  svg text { fill: var(--text); }
-  svg polygon { stroke: var(--linie); stroke-width: 1.5; stroke-linejoin: round; }
-  svg .ideal { fill: none; stroke-dasharray: 2 5; }
-  #ist { fill: var(--ich); transition: transform .4s; transform-origin: 140px 120px; }
-  .dialog { display: flex; justify-content: space-around; font-size: .85rem; }
-  .dialog div { opacity: .25; transition: opacity .2s; }
-  .dialog div.aktiv { opacity: 1; }
-  .befehle { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 0; }
-  body:not(.aktiv) .befehle { display: none; }
-  .klein { display: inline-block; font-size: .75rem; color: var(--leise); margin: 4px 8px; }
-  #vergleich:not(:empty) { background: var(--karte); border-radius: 24px; padding: 20px; margin-bottom: 20px; }
-  #vergleich table { margin: 0 auto; border-collapse: collapse; }
-  #vergleich th, #vergleich td { border-bottom: 1px solid var(--rand); padding: 8px 18px; }
-  .rauten { display: flex; justify-content: center; gap: 60px; flex-wrap: wrap; margin: 20px 0 0; }
-  #frage { padding: 20px; margin-bottom: 20px; }
-  #frage h2 { margin: 0 0 14px; }
-  .befehle-wahl { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
   [hidden] { display: none !important; }
-  #profile { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
-  #profile button { padding: 4px 14px; font-size: .85rem; }
-  #profile button.aktiv { background: var(--ich-hell); border-color: var(--ich); }
-  #historie { max-width: 640px; margin: 0 auto 20px; padding: 24px; overflow-x: auto; }
-  #historie h2 { margin: 0 0 12px; }
-  #historie table { margin: 14px auto 0; border-collapse: collapse; }
-  #historie th, #historie td { border-bottom: 1px solid var(--rand); padding: 6px 14px; }
-  body.laeuft #historie, #vergleich:not(:empty) ~ #historie { display: none; }
-  #historie { max-width: 460px; }
-  #historie .zahlen { display: flex; justify-content: space-around; margin: 0 0 8px; }
-  #historie .zahlen b { display: block; font-size: 1.6rem; font-family: Fraunces, Georgia, serif; font-weight: 500; }
-  #historie .zahlen span { font-size: .8rem; color: var(--leise); }
-  #historie button { margin-top: 12px; }
-  #details { max-width: 720px; margin: 0 auto 20px; padding: 24px; overflow-x: auto; }
+  html { background: var(--grund); }
+  body { font-family: "Figtree", system-ui, sans-serif; color: var(--text); margin: 0 auto; max-width: 1366px; padding: 20px 40px 30px; }
+  h1, h2, b { font-family: var(--titel); font-weight: 400; }
+  h2 { margin: 0; font-size: 1.5rem; }
+  button, select, input { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--rand); border-radius: 999px; padding: 8px 18px; }
+  option { color: #241612; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--ich); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--salbei); outline-offset: 3px; }
+  svg { display: block; overflow: visible; font-family: inherit; }
+  svg text { fill: var(--text); }
+  polygon { stroke-linejoin: round; }
+  .voll { fill: var(--ich); stroke: var(--ich); stroke-width: 4; }
+  .offen { fill: none; stroke: #8a6557; stroke-width: 1.5; stroke-dasharray: 3 4; }
+  .ideal { fill: none; stroke: var(--text); stroke-width: 2; stroke-dasharray: 3 6; }
+  .leise, .klein { color: var(--leise); }
+  .feld { background: var(--karte); border-radius: 18px; padding: 18px; }
+
+  .kopf { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .marke { font-family: var(--titel); font-size: 1.5rem; }
+  #posenzahl { color: var(--leise); }
+  #profile { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  #profile button { padding: 5px 16px; font-size: .9rem; }
+  #profile button.aktiv { background: var(--karte); border-color: var(--ich); }
+  body.laeuft #profile, body:not(.laeuft) #posenzahl { display: none; }
+
+  /* Startseite */
+  body.laeuft .startseite, body.fertig .startseite { display: none; }
+  .gruss { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+  .gruss h1 { font-size: clamp(2rem, 4.2vw, 3.4rem); margin: 0; }
+  #start { background: var(--text); color: var(--grund); border: 0; font-weight: 600; padding: 14px 34px; }
+  .boegen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .bogen { border: 0; border-radius: 220px 220px 18px 18px; height: clamp(250px, 46vh, 420px); display: flex; flex-direction: column;
+           justify-content: flex-end; align-items: center; padding: 24px; }
+  .bogen svg { flex: 1; min-height: 0; width: 100%; margin: 12px 0 14px; }
+  .bogen b { font-size: 2.2rem; }
+  .bogen span { opacity: .8; }
+  .bogen[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 5px; }
+  #sequenz { display: none; }
+  .einstellungen { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 20px; font-size: .9rem; color: var(--leise); }
+  .einstellungen label { display: flex; gap: 8px; align-items: center; }
+  #historie { border-top: 1px solid var(--linie); margin-top: 20px; padding-top: 18px; }
+  .kennzahlen { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 26px; align-items: center; }
+  .kennzahlen b { display: block; font-size: 1.7rem; }
+  .kennzahlen span { font-size: .85rem; color: var(--leise); }
+  .serie { display: flex; gap: 18px; align-items: flex-end; }
+  .serie b { font-size: 1.35rem; }
+  #ziel { padding: 1px 6px; }
+  .leise-knopf { margin-top: 14px; font-size: .85rem; color: var(--leise); }
+
+  /* Training */
+  .raster { display: none; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; max-width: max(820px, calc((100vh - 290px) * 16 / 9 + 358px)); margin: 0 auto; }
+  body.laeuft .raster { display: grid; }
+  .bild { position: relative; border-radius: 18px; overflow: hidden; background: var(--karte); }
+  #buehne { position: relative; transform: scaleX(-1); aspect-ratio: 16 / 9; }
+  video { display: block; width: 100%; height: 100%; object-fit: cover; filter: sepia(.45) saturate(.95) brightness(.82) contrast(.95); }
+  #buehne::after { content: ""; position: absolute; inset: 0; background: #8a4530; opacity: .15; mix-blend-mode: multiply; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+  #rahmen { position: absolute; inset: 0; border-radius: 18px; --f: 169,184,154; border: 6px solid rgb(var(--f));
+            background: radial-gradient(ellipse at center, rgba(var(--f),0) 58%, rgba(var(--f),.85) 118%); transition: opacity .4s; }
+  #rahmen.wackelt { --f: 224,154,115; }
+  #rahmen.wackelt::after { content: ""; position: absolute; inset: 8px; border: 3px dashed rgb(var(--f)); border-radius: 12px; }
+  #rahmen.leer { opacity: .25; }
+  #feedback { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: 92%; margin: 0; text-align: center;
+              padding: 12px 32px; border-radius: 999px; background: var(--text); color: var(--grund); font-size: 1.7rem; font-weight: 600; }
+  #feedback:empty { display: none; }
+  .unter { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; margin-top: 14px; }
+  .kreislauf { display: flex; gap: 14px; align-items: center; padding: 10px 16px; }
+  .kreislauf small { color: var(--leise); }
+  .kreislauf b { display: block; font-size: 1.15rem; }
+  #ring { flex-shrink: 0; }
+  #ring circle { fill: none; stroke: #8a6557; stroke-width: 1.5; }
+  #ring polygon { fill: var(--grund); stroke: #8a6557; stroke-width: 2.5; transition: fill .3s; }
+  #ring polygon.an { fill: var(--ich); stroke: var(--ich); stroke-width: 6; }
+  .dialog { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: center; font-size: .85rem; color: var(--leise); }
+  .dialog .wer { opacity: .3; transition: opacity .2s; }
+  .dialog .wer.aktiv { opacity: 1; }
+  .dialog svg { margin: 0 auto 2px; }
+  .worte { flex: 1; min-width: 0; }
+  #antwort { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 1.2rem var(--titel); color: var(--text); margin-top: 4px; }
+  .seite { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+  #zielbogen { border-radius: 170px 170px 18px 18px; padding: 20px 16px 12px; }
+  #zielbild { height: clamp(90px, 17vh, 150px); width: 100%; }
+  #pose { font-size: 1.8rem; margin: 4px 0 0; }
+  .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .zwei .feld { padding: 10px; font-size: .85rem; color: var(--leise); }
+  .zwei svg { margin: 4px auto 0; }
+  #ist { transition: transform .4s; transform-origin: 54px 44px; }
+  #zeit { display: block; font: 2.8rem/1.1 var(--titel); color: var(--text); }
+  .seite .session { padding: 10px; font-size: .85rem; color: var(--leise); }
+  .pyramide { display: block; margin: 8px auto 4px; height: clamp(100px, 18vh, 160px); }
+  .pyramide .grundform polygon { fill: #3d2a23; stroke: #3d2a23; stroke-width: 4; }
+  .pyramide .fuell polygon { fill: var(--ich); stroke: none; }
+  .pyramide text { font-size: 14px; }
+
+  .befehle { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 14px 0 4px; }
+  body:not(.laeuft) .befehle { display: none; }
+  .befehle button { color: var(--leise); font-size: .9rem; }
+  .meldungen { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: .75rem; margin-top: 12px; }
+  .meldungen p { margin: 0; }
+
+  /* Rückblick und Übersicht */
+  #frage { text-align: center; margin-bottom: 20px; }
+  #frage h2 { font-size: 2.4rem; margin-bottom: 14px; }
+  .befehle-wahl { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .befehle-wahl button { background: var(--text); color: var(--grund); border: 0; font-weight: 600; padding: 12px 30px; }
+  .rueck { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 18px; margin-bottom: 16px; }
+  .rueck p { margin: 8px 0 0; font-size: .9rem; }
+  .reihe { display: flex; justify-content: space-around; margin-top: 12px; }
+  .raute { text-align: center; }
+  .raute svg { margin: 0 auto; }
+  .raute b { display: block; font-size: 1.4rem; }
+  .raute span { font-size: .85rem; }
+  .mitte-feld { text-align: center; }
+  .mitte-feld > svg { margin: 18px auto 0; }
+  .mitte-feld .pyramide { height: 190px; }
+  details { overflow-x: auto; }
+  summary { cursor: pointer; }
+  #details, .zahlenfeld, .kurve { text-align: center; }
+  #details { background: var(--karte); border-radius: 18px; padding: 24px; overflow-x: auto; }
   #details h3 { margin: 24px 0 8px; }
-  #details table { margin: 0 auto; border-collapse: collapse; }
-  #details th, #details td { border-bottom: 1px solid var(--rand); padding: 6px 14px; }
-  body.details .start-karte, body.details #historie, body.details #vergleich, body.details .raster,
-  body.details #frage, body.details .befehle { display: none !important; }
+  #details svg, .kurve svg { margin: 0 auto; }
+  h3 { font-size: .9rem; color: var(--leise); font-weight: 500; }
+  table { border-collapse: collapse; margin: 14px auto 0; }
+  th, td { border-bottom: 1px solid var(--linie); padding: 7px 14px; }
+  th { color: var(--leise); font-weight: 500; }
+  body.details .startseite, body.details #vergleich, body.details .raster, body.details #frage, body.details .befehle { display: none !important; }
   body.laeuft #details { display: none; }
+
+  @media (max-width: 900px) {
+    body { padding: 16px; }
+    body.laeuft .raster, .rueck, .unter { grid-template-columns: 1fr; }
+    .kennzahlen { grid-template-columns: 1fr 1fr; }
+    .boegen { gap: 8px; } .bogen { padding: 10px 4px; } .bogen b { font-size: 1.2rem; } .bogen span { font-size: .75rem; }
+    #feedback { font-size: 1.1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<h1><svg width="26" height="24" viewBox="0 0 26 24" style="margin:0"><polygon points="13,2 24,22 2,22" style="fill:var(--ich)"/></svg>Yoga Coach</h1>
+<header class="kopf"><span class="marke">Lumi Yoga</span><span id="posenzahl"></span><div id="profile"></div></header>
 
-<div id="frage" class="karte" hidden>
+<div id="frage" hidden>
   <h2 id="fragetext"></h2>
   <div id="wahl-gefuehl" class="befehle-wahl"><button data-befehl="leicht">leicht</button><button data-befehl="mittel">mittel</button><button data-befehl="schwer">schwer</button></div>
   <div id="wahl-weiter" class="befehle-wahl"><button data-befehl="weiter">weiter zur nächsten Session</button><button data-befehl="ende">beenden</button></div>
 </div>
-
 <div id="vergleich"></div>
 
-<div class="karte start-karte">
-  <h2>Bereit für deine Praxis?</h2>
-  <p id="posenliste"></p>
-  <label>Dein Name <input id="profil" placeholder="Gast" autocomplete="off"></label>
-  <div id="profile"></div>
-  <label>Session <select id="sequenz"></select></label>
-  <label>Stimme des Coaches <select id="stimme"></select></label>
-  <button id="probe">Stimme anhören</button>
-  <button id="start">Kamera starten</button>
-</div>
-
-<div id="historie" class="karte" hidden></div>
-<div id="details" class="karte" hidden></div>
+<main class="startseite">
+  <div class="gruss"><h1>Womit beginnst du heute?</h1><button id="start">Balance starten</button></div>
+  <div class="boegen" id="boegen"></div>
+  <select id="sequenz"></select>
+  <div class="einstellungen">
+    <label>Dein Name <input id="profil" placeholder="Gast" autocomplete="off"></label>
+    <label>Stimme deines Coaches <select id="stimme"></select></label>
+    <button id="probe">Stimme anhören</button>
+    <label><input type="checkbox" id="punkte"> erkannte Gelenkpunkte im Bild zeigen</label>
+  </div>
+  <div id="historie"></div>
+</main>
+<div id="details" hidden></div>
 
 <div class="raster">
-  <div class="bild">
-    <div id="buehne">
-      <video id="video" autoplay playsinline muted></video>
-      <canvas id="skelett"></canvas>
-    </div>
-    <p id="feedback"></p>
-  </div>
   <div>
-    <div class="kachel"><h2 id="pose"></h2><p id="zeit"></p></div>
-    <div class="kachel">
-      <h3>Soll – Ist</h3>
-      <svg width="230" height="104" viewBox="0 40 280 126">
-        <polygon points="20,120 60,50 100,120" style="fill:var(--ich)"/>
-        <polygon class="ideal" points="140,120 180,50 220,120"/>
-        <polygon id="ist" points="140,120 180,50 220,120"/>
-        <text x="60" y="158" text-anchor="middle" font-size="13">Ideal</text>
-        <text x="180" y="158" text-anchor="middle" font-size="13">Du</text>
-      </svg>
+    <div class="bild">
+      <div id="buehne">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="skelett"></canvas>
+      </div>
+      <div id="rahmen" class="leer"></div>
+      <p id="feedback"></p>
     </div>
-    <div class="kachel">
-      <h3>Session</h3>
-      <svg width="150" height="132" viewBox="0 0 200 176">
-        <g fill="#fff">
-          <polygon points="0,174 100,174 50,87"/><polygon points="100,174 200,174 150,87"/>
-          <polygon points="50,87 150,87 100,0"/><polygon points="50,87 150,87 100,174"/>
-        </g>
-        <g style="fill:var(--ich)">
-          <polygon id="teil0" points="0,174 100,174 50,87" fill-opacity="0"/>
-          <polygon id="teil1" points="100,174 200,174 150,87" fill-opacity="0"/>
-          <polygon id="teil2" points="50,87 150,87 100,0" fill-opacity="0"/>
-          <polygon id="mitte" points="50,87 150,87 100,174" fill-opacity="0"/>
-        </g>
-        <g text-anchor="middle" font-size="13">
-          <text x="50" y="150" id="name0">Baum</text><text x="150" y="150" id="name1">Stuhl</text><text x="100" y="62" id="name2">Krieger II</text>
-        </g>
-      </svg>
+    <div class="unter">
+      <div class="feld kreislauf">
+        <svg id="ring" width="108" height="108" viewBox="0 0 108 108"><circle cx="54" cy="54" r="39"/></svg>
+        <div><small id="schrittzahl">Schritt 1 von 5</small><b id="schritt">Pose vorgeben</b></div>
+      </div>
+      <div class="feld dialog">
+        <div class="wer" id="du"><svg width="44" height="44" viewBox="0 0 54 56"><polygon class="voll" points="8,8 46,28 8,48"/></svg>Du</div>
+        <div class="worte"><div id="gesagt"></div><div id="antwort">Ich höre zu.</div></div>
+        <div class="wer" id="coach"><svg width="44" height="44" viewBox="0 0 54 56"><polygon points="46,8 8,28 46,48" fill="#9cae8f" stroke="#9cae8f" stroke-width="6"/></svg>Coach</div>
+      </div>
     </div>
-    <div class="kachel dialog">
-      <div id="du"><svg width="36" height="36" viewBox="0 0 60 60"><polygon points="4,4 56,30 4,56" style="fill:var(--ich)"/></svg>Du</div>
-      <div id="coach"><svg width="36" height="36" viewBox="0 0 60 60"><polygon points="56,4 4,30 56,56" style="fill:var(--coach)"/></svg>Coach</div>
+  </div>
+  <div class="seite">
+    <div id="zielbogen"><svg id="zielbild" viewBox="0 0 100 128"></svg><h2 id="pose"></h2></div>
+    <div class="zwei">
+      <div class="feld">Soll und Ist
+        <svg width="108" height="74" viewBox="0 0 108 74">
+          <polygon class="ideal" points="54,6 100,70 8,70"/>
+          <polygon id="ist" class="voll" points="54,11 95,67 13,67"/>
+        </svg>
+      </div>
+      <div class="feld">Noch<span id="zeit">20</span><span id="zeitvon">von 20 Sekunden</span></div>
+    </div>
+    <div class="feld session">Deine Session
+      <svg class="pyramide" id="pyramide" viewBox="0 0 200 176">
+        <g class="grundform"><polygon points="2,172 98,172 50,89"/><polygon points="102,172 198,172 150,89"/><polygon points="52,85 148,85 100,2"/><polygon points="52,89 148,89 100,172"/></g>
+        <g class="fuell">
+          <polygon id="teil0" points="2,172 98,172 50,89" fill-opacity="0"/>
+          <polygon id="teil1" points="102,172 198,172 150,89" fill-opacity="0"/>
+          <polygon id="teil2" points="52,85 148,85 100,2" fill-opacity="0"/>
+          <polygon id="mitte" points="52,89 148,89 100,172" fill-opacity="0"/>
+        </g>
+        <g text-anchor="middle"><text x="50" y="152" id="name0"></text><text x="150" y="152" id="name1"></text><text x="100" y="64" id="name2"></text></g>
+      </svg>
     </div>
   </div>
 </div>
@@ -163,9 +230,11 @@
   <button data-befehl="kürzer">kürzer</button>
   <button data-befehl="ende">stopp</button>
 </div>
-<p id="status" class="klein">Bereit.</p>
-<p id="mikrostatus" class="klein">Mikrofon: noch nicht gestartet</p>
-<p id="tonstatus" class="klein">Ton: bereit</p>
+<div class="meldungen klein">
+  <p id="status">Bereit.</p>
+  <p id="mikrostatus">Mikrofon: noch nicht gestartet</p>
+  <p id="tonstatus">Ton: bereit</p>
+</div>
 
 <script type="module">
 import { PoseLandmarker, FilesetResolver, DrawingUtils }
@@ -190,6 +259,7 @@ let letzteZeit = -1;
 
 startKnopf.addEventListener("click", async () => {
   startKnopf.disabled = true;
+  starteKlang();
   starteMikro();
   if (erkenner) return starteSession(); // neue Session, Kamera läuft schon
   sage("Kamera wird gestartet.", true); // direkt beim Klick, damit der Browser Ton erlaubt
@@ -386,9 +456,22 @@ function waehleSequenz(name) {
   sequenzWahl.value = name;
   posen = sequenzen[name].map(p => ({ name: p, ...alle[p] }));
   posen.forEach((p, i) => document.getElementById("name" + i).textContent = p.name);
-  document.getElementById("posenliste").textContent = sequenzen[name].join(", ") + " – dein Coach schaut zu.";
+  document.querySelectorAll(".bogen").forEach(b => b.setAttribute("aria-pressed", b.dataset.name === name));
+  if (!startKnopf.disabled) startKnopf.textContent = name + " starten";
 }
 sequenzWahl.addEventListener("change", () => waehleSequenz(sequenzWahl.value));
+const farben = { Balance: "#8a4a38", Kraft: "#a8603f", Dehnung: "#56664f" };
+const vorschau = { Balance: "Baum", Kraft: "Krieger II", Dehnung: "Dreieck" };
+function baueBoegen() {
+  document.getElementById("boegen").replaceChildren(...Object.keys(sequenzen).map(n => {
+    const b = document.createElement("button");
+    b.className = "bogen"; b.dataset.name = n; b.style.background = farben[n];
+    b.innerHTML = `<svg viewBox="0 0 100 128">${zielSvg(vorschau[n])}</svg><b>${n}</b><span>${sequenzen[n].join(", ")}</span>`;
+    b.setAttribute("aria-pressed", n === sequenz);
+    b.addEventListener("click", () => waehleSequenz(n));
+    return b;
+  }));
+}
 waehleSequenz("Balance");
 let nummer = 0, dauer = 20, gehalten = 0, letzterTakt = 0, laeuft = false;
 let ergebnisse = [];
@@ -403,6 +486,9 @@ function starteSession() {
   leere();
   dialog(false);
   vergleich.replaceChildren();
+  document.getElementById("gesagt").textContent = "";
+  document.getElementById("antwort").textContent = "Ich höre zu.";
+  window.scrollTo(0, 0);
   profil = profilName();
   profilFeld.value = profil;
   speicher("yoga-profil", profil);
@@ -411,15 +497,21 @@ function starteSession() {
 }
 
 function startePose(vorweg = "") {
+  unruheSumme = 0; unruheZahl = 0; poseSeit = performance.now();
+  document.getElementById("zielbild").innerHTML = zielSvg(posen[nummer].name); // nur feste Koordinaten
+  document.getElementById("zielbogen").style.background = farben[sequenz];
+  document.getElementById("posenzahl").textContent = sequenz + ", Pose " + (nummer + 1) + " von " + posen.length;
   gehalten = 0; aktiv = 0; fastFertig = false; neuerHinweis = ""; zuletztGesagt = "";
   feedback.textContent = "";
   kippe("");
   fuelle(nummer, 0);
   poseTitel.textContent = posen[nummer].name;
+  zeigeZeit();
   sage(vorweg + posen[nummer].ansage, true);
 }
 
 function naechstePose(vorweg = "") {
+  schale();
   if (nummer === posen.length - 1) return beende(vorweg);
   nummer++;
   startePose(vorweg);
@@ -432,6 +524,7 @@ const frageKarte = document.getElementById("frage");
 function zeigeFrage(neu, text) {
   phase = neu;
   frageKarte.hidden = !neu;
+  document.body.classList.toggle("fertig", !!neu);
   if (!neu) return;
   document.getElementById("fragetext").textContent = text;
   document.getElementById("wahl-gefuehl").hidden = neu !== "gefuehl";
@@ -451,6 +544,9 @@ function frageWeiter(vorweg = "") {
 
 function verabschiede() {
   zeigeFrage("");
+  vergleich.replaceChildren();
+  zeigeHistorie();
+  window.scrollTo(0, 0);
   sage("Bis zum nächsten Mal.", true);
 }
 
@@ -463,7 +559,7 @@ function merkeGefuehl(gefuehl) {
   const davor = liste.filter(x => x.id !== sessionId && x.sequenz === sequenz && x.gefuehl).at(-1);
   heute.gefuehl = gefuehl;
   speicher("yoga-sessions", gespeichert);
-  vergleich.replaceChildren(vergleich.children[0], vergleich.children[1], zeichneVerlauf(liste));
+  vergleich.querySelector(".kurve")?.replaceChildren(zeichneVerlauf(liste));
   zeigeHistorie();
   const stufe = { leicht: 1, mittel: 2, schwer: 3 };
   if (!davor) return "Gemerkt. ";
@@ -507,8 +603,8 @@ function beende(vorweg = "") {
     zeigeFrage("gefuehl", "Wie hat es sich angefühlt?");
     sage(vorweg + "Fertig. " + bilanz + " Wie hat es sich angefühlt: leicht, mittel oder schwer?", true);
   }
-  startKnopf.textContent = "Neue Session";
   startKnopf.disabled = false;
+  startKnopf.textContent = sequenz + " starten";
 }
 
 // ---------- Profil und Vergleich ----------
@@ -536,8 +632,8 @@ function zeichneVerlauf(eintraege) {
   const box = document.createElement("div");
   box.innerHTML = `<h3>Verlauf – Durchschnitt aller Sessions: ${gesamt} %</h3>
     <svg width="420" height="175" viewBox="0 0 420 175">
-      <line x1="30" x2="390" y1="${y(gesamt)}" y2="${y(gesamt)}" stroke="#8a8290" stroke-dasharray="4 4"/>
-      <polyline fill="none" stroke="#f2a488" stroke-width="3" points="${zeige.map((w, i) => x(i) + "," + y(w)).join(" ")}"/>
+      <line x1="30" x2="390" y1="${y(gesamt)}" y2="${y(gesamt)}" stroke="#b9a195" stroke-dasharray="4 4"/>
+      <polyline fill="none" stroke="#cf8a6c" stroke-width="3" points="${zeige.map((w, i) => x(i) + "," + y(w)).join(" ")}"/>
       ${zeige.map((w, i) => `<polygon points="${x(i)},${y(w) - 7} ${x(i) + 7},${y(w) + 5} ${x(i) - 7},${y(w) + 5}" style="fill:var(--ich)"/>
         <text x="${x(i)}" y="${y(w) - 12}" text-anchor="middle" font-size="11">${w} %</text>
         <text x="${x(i)}" y="165" text-anchor="middle" font-size="10">${["leicht", "mittel", "schwer"].includes(gefuehle[i]) ? gefuehle[i] : "–"}</text>`).join("")}
@@ -545,7 +641,7 @@ function zeichneVerlauf(eintraege) {
   return box;
 }
 
-// Zeigt Tabelle, Rückblick und Verlauf und gibt den gesprochenen Satz zurück
+// Zeigt Rückblick (Vorher–Nachher, Session, Stapel) und gibt den gesprochenen Satz zurück
 function speichereUndVergleiche() {
   if (ergebnisse.every(e => !e)) return "Es gab noch nichts zu speichern.";
   const gespeichert = lies("yoga-sessions", {});
@@ -557,20 +653,15 @@ function speichereUndVergleiche() {
   gespeichert[profil] = [...frueher, heute];
   speicher("yoga-sessions", gespeichert);
 
-  const tabelle = document.createElement("table");
-  const zeile = (felder, art = "td") => {
-    const tr = tabelle.insertRow();
-    for (const feld of felder) tr.appendChild(document.createElement(art)).textContent = feld;
-  };
-  zeile(["Pose", "Gehalten", "Genauigkeit", "Letztes Mal", "Dein Durchschnitt"], "th");
-  const saetze = [];
+  const zeilen = [], rauten = [], saetze = [];
   posen.forEach((pose, i) => {
     const jetzt = ergebnisse[i];
     if (!jetzt) return;
     const bisher = frueher.map(x => x.posen[pose.name]?.prozent).filter(w => w !== undefined);
     const alt = bisher.at(-1);
-    zeile([pose.name, jetzt.sekunden + " s", jetzt.prozent + " %", alt === undefined ? "–" : alt + " %",
-      mittel([...bisher, jetzt.prozent]) + " %"]);
+    zeilen.push([pose.name, jetzt.sekunden + " s", jetzt.prozent + " %", jetzt.ruhe == null ? "–" : jetzt.ruhe + " %",
+      alt === undefined ? "–" : alt + " %", mittel([...bisher, jetzt.prozent]) + " %"]);
+    rauten.push(raute(alt, jetzt.prozent, pose.name));
     let satz = pose.name + ": " + jetzt.prozent + " Prozent genau";
     if (alt !== undefined) {
       const d = jetzt.prozent - alt;
@@ -578,18 +669,30 @@ function speichereUndVergleiche() {
     }
     saetze.push(satz);
   });
-  const letzte = frueher.at(-1);
   const werte = gespeichert[profil].map(schnittVon).filter(w => w !== null);
-  vergleich.replaceChildren(tabelle,
-    zeichneRueckblick(letzte ? schnittVon(letzte) : null, schnittVon(heute), frueher.length + 1),
-    zeichneVerlauf(gespeichert[profil]));
+  const anzahl = gespeichert[profil].length;
+
+  // alle Inhalte sind selbst berechnete Zahlen und feste Posennamen
+  const box = document.createElement("div");
+  box.innerHTML = `<div class="rueck">
+    <section class="feld"><h2>Früher und heute</h2><p class="leise">Gestrichelt: letztes Mal. Gefüllt: heute.</p><div class="reihe">${rauten.join("")}</div></section>
+    <section class="feld mitte-feld"><h2>Diese Session</h2><div id="kopie"></div><p class="leise">Je länger gehalten, desto voller.</p></section>
+    <section class="feld mitte-feld"><h2>Dein Stapel</h2>${stapel(anzahl, 40)}<p class="leise">${anzahl} Session${anzahl === 1 ? "" : "s"}. Jede ist ein Baustein.</p></section></div>
+    <details class="feld"><summary>Genaue Zahlen</summary><div class="zahlenfeld"></div><div class="kurve"></div></details>`;
+  const pyramide = document.getElementById("pyramide").cloneNode(true);
+  pyramide.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+  box.querySelector("#kopie").replaceWith(pyramide);
+  box.querySelector(".zahlenfeld").append(tabelleAus(["Pose", "Gehalten", "Genauigkeit", "Ruhe", "Letztes Mal", "Dein Durchschnitt"], zeilen));
+  box.querySelector(".kurve").append(zeichneVerlauf(gespeichert[profil]));
+  vergleich.replaceChildren(box);
   return saetze.join(". ") + ". Dein Gesamtdurchschnitt liegt bei " + mittel(werte) + " Prozent.";
 }
 
 // Merkt sich Haltezeit und Anteil der Zeit, in der die Pose gestimmt hat
 function merke() {
   if (aktiv < 3) return; // sofort übersprungen: nicht werten
-  ergebnisse[nummer] = { sekunden: Math.floor(Math.min(gehalten, dauer)), prozent: Math.min(100, Math.round(gehalten / aktiv * 100)) };
+  ergebnisse[nummer] = { sekunden: Math.floor(Math.min(gehalten, dauer)), prozent: Math.min(100, Math.round(gehalten / aktiv * 100)),
+    ruhe: unruheZahl ? Math.round(Math.max(0, Math.min(100, 100 - (unruheSumme / unruheZahl - 0.008) * 1200))) : null };
 }
 
 // Die Zeit zählt nur, solange die Pose stimmt
@@ -601,7 +704,7 @@ function zaehle() {
   if (feedback.textContent.startsWith("Super")) gehalten += schritt;
   letzterTakt = jetzt;
   merke();
-  zeitAnzeige.textContent = Math.floor(gehalten) + " von " + dauer + " Sekunden";
+  zeigeZeit();
   fuelle(nummer, gehalten / dauer);
   if (!fastFertig && gehalten >= dauer - 5) {
     fastFertig = true;
@@ -636,7 +739,7 @@ function befehl(wort, sekunden = 10) {
   }
   else if (wort === "ende") beende();
 }
-document.querySelectorAll("[data-befehl]").forEach(k => k.addEventListener("click", () => befehl(k.dataset.befehl)));
+document.querySelectorAll("[data-befehl]").forEach(k => k.addEventListener("click", () => { zeigeGesagt(k.dataset.befehl); befehl(k.dataset.befehl); }));
 
 // ---------- Spracherkennung ----------
 const Erkennung = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -666,6 +769,7 @@ function verarbeite(i, text, fertig, abgewartet = false) {
       return;
     }
     verbraucht[i] = n + 1;
+    zeigeGesagt(name);
     befehl(name, zahl || 10);
   }
 }
@@ -739,6 +843,7 @@ function zeigeHinweis(text) {
     neuSeit = performance.now();
   }
   if (performance.now() - neuSeit > 700) {
+    if (feedback.textContent !== text) hinweisSeit = performance.now();
     feedback.textContent = text;
     kippe(text);
     sprich(text);
@@ -775,7 +880,7 @@ function sprichJetzt(text, mitStimme) {
   const stimme = speechSynthesis.getVoices().find(v => v.name === stimmenListe.value);
   if (mitStimme && stimme) aeusserung.voice = stimme;
   const name = aeusserung.voice ? vorname(aeusserung.voice.name) : "Standardstimme";
-  aeusserung.onstart = () => { tonAnzeige.textContent = "Ton: spricht (" + name + ")"; dialog(true); };
+  aeusserung.onstart = () => { tonAnzeige.textContent = "Ton: spricht (" + name + ")"; dialog(true); document.getElementById("antwort").textContent = text; };
   aeusserung.onend = () => { tonAnzeige.textContent = "Ton: bereit"; dialog(false); if (phase && mikro) mikro.abort(); }; // Gehörtes verwerfen
   // Fällt die gewählte Stimme aus, noch einmal mit der Standardstimme versuchen
   aeusserung.onerror = (e) => {
@@ -822,28 +927,135 @@ function leere() {
   document.getElementById("mitte").setAttribute("fill-opacity", 0);
 }
 
-// Vorher – Nachher als Raute, Schichtung: jede Session eine neue Reihe
-function zeichneRueckblick(vorher, nachher, anzahl) {
-  const h = wert => Math.round(10 + wert * 0.8);
-  const raute = `<svg width="140" height="200">
-    <polygon class="ideal" points="20,100 120,100 70,${100 - (vorher === null ? 0 : h(vorher))}"/>
-    <polygon points="20,100 120,100 70,${100 + h(nachher)}" style="fill:var(--ich)"/>
-    <text x="0" y="40" font-size="12">früher${vorher === null ? " –" : " " + vorher + " %"}</text>
-    <text x="0" y="170" font-size="12">heute ${nachher} %</text></svg>`;
-  const reihen = Math.min(anzahl, 6);
-  let dreiecke = "";
-  for (let r = 0; r < reihen; r++) {
-    for (let k = 0; k <= r; k++) {
-      const x = 100 - r * 15 + k * 30, y = 20 + r * 26;
-      dreiecke += `<polygon points="${x},${y} ${x + 15},${y + 26} ${x - 15},${y + 26}" style="fill:var(--ich)"/>`;
+// Vorher–Nachher: oben gestrichelt das letzte Mal, unten gefüllt heute
+function raute(frueher, heute, name) {
+  const hoehe = wert => 18 + wert * 0.5;
+  return `<div class="raute"><svg width="120" height="150" viewBox="0 0 120 150">
+    ${frueher === undefined ? "" : `<polygon class="ideal" points="14,74 106,74 60,${74 - hoehe(frueher)}"/>`}
+    <polygon class="voll" points="14,74 106,74 60,${74 + hoehe(heute)}"/></svg>
+    <b>${name}</b><span class="leise">${frueher === undefined ? "neu" : frueher + " %"} → ${heute} %</span></div>`;
+}
+
+// Schichtung: jede Session ist ein Dreieck, der Stapel wird Reihe für Reihe von unten gefüllt
+function stapel(anzahl, s) {
+  let reihen = 3;
+  while (reihen < 6 && reihen * (reihen + 1) / 2 <= anzahl) reihen++;
+  const b = reihen * s + 8, h = reihen * s * 0.866 + 8;
+  let k = 0, formen = "";
+  for (let r = reihen - 1; r >= 0; r--) {
+    for (let i = 0; i <= r; i++, k++) {
+      const x = b / 2 - r * s / 2 + i * s, y = 4 + r * s * 0.866;
+      formen += `<polygon class="${k < anzahl ? "voll" : "offen"}" points="${x},${y + 3} ${x + s / 2 - 3},${y + s * 0.866 - 2} ${x - s / 2 + 3},${y + s * 0.866 - 2}"/>`;
     }
   }
-  const schichten = `<svg width="200" height="200">${dreiecke}
-    <text x="100" y="195" text-anchor="middle" font-size="12">${anzahl} Session${anzahl === 1 ? "" : "s"}</text></svg>`;
-  const box = document.createElement("div");
-  box.className = "rauten";
-  box.innerHTML = raute + schichten; // enthält nur selbst berechnete Zahlen
-  return box;
+  return `<svg class="stapel" width="${b}" height="${h}" viewBox="0 0 ${b} ${h}">${formen}</svg>`;
+}
+
+// Takt/Kreislauf: die fünf Schritte pro Pose
+const schritte = ["Pose vorgeben", "Haltung erfassen", "Haltung abgleichen", "Feedback geben", "Pose anpassen"];
+let poseSeit = 0, hinweisSeit = 0, schrittJetzt = -1;
+function takt() {
+  const text = feedback.textContent, jetzt = performance.now();
+  const s = jetzt - poseSeit < 3000 ? 0
+    : !text || text.startsWith("Geh etwas zurück") ? 1
+    : neuerHinweis !== text ? 2
+    : jetzt - hinweisSeit < 2000 ? 3
+    : text.startsWith("Super") ? 2 : 4;
+  if (s === schrittJetzt) return;
+  schrittJetzt = s;
+  document.querySelectorAll("#ring polygon").forEach((d, i) => d.classList.toggle("an", i === s));
+  document.getElementById("schrittzahl").textContent = "Schritt " + (s + 1) + " von 5";
+  document.getElementById("schritt").textContent = schritte[s];
+}
+document.getElementById("ring").insertAdjacentHTML("beforeend", schritte.map((_, i) => {
+  const w = -Math.PI / 2 + i * 2 * Math.PI / 5, x = 54 + 39 * Math.cos(w), y = 54 + 39 * Math.sin(w);
+  return `<polygon points="${x},${y - 11} ${x + 10},${y + 6} ${x - 10},${y + 6}"/>`;
+}).join(""));
+
+// Dialog: links, was du gesagt hast
+function zeigeGesagt(wort) {
+  document.getElementById("gesagt").textContent = "„" + (wort === "ende" ? "stopp" : wort) + "“";
+}
+
+let ruhig = null, unruhe = 0, unruheSumme = 0, unruheZahl = 0, wackelt = false;
+
+// Wie stark weichen Schultern, Hüften und Hände vom eigenen ruhigen Mittel ab?
+function messeUnruhe(punkte) {
+  const p = inPixel(punkte);
+  const rumpf = Math.hypot(p[11].x - p[23].x, p[11].y - p[23].y) || 1;
+  const teile = [11, 12, 15, 16, 23, 24].filter(i => p[i].sichtbar > 0.3);
+  if (!ruhig || !teile.length) { ruhig = p.map(q => ({ ...q })); return; }
+  const jetzt = teile.reduce((summe, i) => summe + Math.hypot(p[i].x - ruhig[i].x, p[i].y - ruhig[i].y), 0) / teile.length / rumpf;
+  ruhig.forEach((q, i) => { q.x += (p[i].x - q.x) * 0.15; q.y += (p[i].y - q.y) * 0.15; });
+  unruhe += (Math.min(jetzt, 0.2) - unruhe) * 0.1;
+  if (laeuft && feedback.textContent.startsWith("Super")) { unruheSumme += unruhe; unruheZahl++; }
+}
+
+// Lichtrahmen: salbeigrün wenn du ruhig stehst, warm und gestrichelt wenn du wackelst
+function rahmen(sichtbar) {
+  if (unruhe > 0.03) wackelt = true; else if (unruhe < 0.022) wackelt = false; // zwei Schwellen gegen Flackern
+  const r = document.getElementById("rahmen");
+  r.classList.toggle("wackelt", sichtbar && wackelt);
+  r.classList.toggle("leer", !sichtbar);
+}
+
+// Baut aus 33 Punkten den Umriss der Figur. p[i] = {x, y, sichtbar}
+function figurPfad(p) {
+  const da = i => p[i].sichtbar > 0.3;
+  const xy = i => p[i].x.toFixed(1) + " " + p[i].y.toFixed(1);
+  const zug = (...ids) => ids.every(da) ? "M" + ids.map(xy).join("L") : "";
+  return zug(11, 13, 15) + zug(12, 14, 16) + zug(23, 25, 27) + zug(24, 26, 28) +
+    ([11, 12, 23, 24].every(da) ? "M" + [11, 12, 24, 23].map(xy).join("L") + "Z" : "");
+}
+// ---------- Zielbilder: dieselbe Figur, gezeichnet für jede Pose ----------
+// Reihenfolge: Kopf, Schultern, Ellbogen, Hände, Hüften, Knie, Füße (je links, rechts)
+const haltung = {
+  Berg:        "50,28 41,43 59,43 35,25 65,25 39,6 61,6 44,75 56,75 47,98 53,98 48,121 52,121",
+  Baum:        "50,27 42,42 58,42 37,24 63,24 47,7 53,7 45,73 55,73 46,97 76,87 46,121 49,98",
+  Stern:       "50,22 40,38 60,38 24,38 76,38 8,38 92,38 44,68 56,68 33,93 67,93 22,119 78,119",
+  Stuhl:       "47,28 52,43 52,43 66,31 66,31 80,19 80,19 36,76 36,76 64,88 64,88 54,119 54,119",
+  "Krieger II": "46,29 37,45 57,45 21,45 74,45 5,45 91,45 41,74 53,74 20,90 72,97 16,119 90,119",
+  "Göttin":    "50,28 40,44 60,44 23,49 77,49 24,31 76,31 43,77 57,77 22,85 78,85 22,116 78,116",
+  Dreieck:     "22,45 34,49 39,61 32,29 34,72 30,11 37,87 58,70 62,75 42,94 78,97 26,119 93,119",
+  Vorbeuge:    "34,98 39,82 39,82 37,97 37,97 36,113 36,113 58,56 58,56 56,88 56,88 54,119 54,119"
+};
+const gelenke = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+function zielSvg(name) {
+  const p = Array.from({ length: 33 }, () => ({ x: 0, y: 0, sichtbar: 0 }));
+  haltung[name].split(" ").forEach((paar, i) => {
+    const [x, y] = paar.split(",").map(Number);
+    p[gelenke[i]] = { x, y, sichtbar: 1 };
+  });
+  const d = figurPfad(p);
+  return `<path d="${d}" fill="none" stroke="#efe4d6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<circle cx="${p[0].x}" cy="${p[0].y}" r="6" fill="#efe4d6"/>`;
+}
+function zeigeZeit() {
+  document.getElementById("zeit").textContent = Math.max(0, Math.ceil(dauer - gehalten));
+  document.getElementById("zeitvon").textContent = "von " + dauer + " Sekunden";
+}
+
+// ---------- Klangschale (selbst erzeugt, ohne Tondatei) ----------
+let klang;
+function starteKlang() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  klang ||= new Audio();
+  klang.resume();
+}
+function schale() {
+  if (!klang) return;
+  const t = klang.currentTime;
+  // Grundton und Obertöne, je leicht verstimmt, damit es schwebt
+  [[220, .12], [221.3, .1], [607, .05], [609.5, .04], [1188, .015]].forEach(([hz, laut]) => {
+    const ton = klang.createOscillator(), pegel = klang.createGain();
+    ton.frequency.value = hz;
+    pegel.gain.setValueAtTime(0.0001, t);
+    pegel.gain.exponentialRampToValueAtTime(laut, t + 0.03);
+    pegel.gain.exponentialRampToValueAtTime(0.0001, t + 5);
+    ton.connect(pegel).connect(klang.destination);
+    ton.start(t); ton.stop(t + 5.1);
+  });
 }
 
 // Läuft für jedes neue Kamerabild
@@ -852,14 +1064,18 @@ function erkennen() {
     letzteZeit = video.currentTime;
     const ergebnis = erkenner.detectForVideo(video, performance.now());
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (const punkte of ergebnis.landmarks) {
-      zeichner.drawConnectors(punkte, PoseLandmarker.POSE_CONNECTIONS, { color: "#f2a488", lineWidth: 5 });
+    const person = ergebnis.landmarks[0];
+    if (person) messeUnruhe(person); else ruhig = null;
+    rahmen(!!person);
+    for (const punkte of document.getElementById("punkte").checked ? ergebnis.landmarks : []) {
+      zeichner.drawConnectors(punkte, PoseLandmarker.POSE_CONNECTIONS, { color: "#cf8a6c", lineWidth: 5 });
       zeichner.drawLandmarks(punkte, { color: "#ffffff", radius: 4 });
     }
     status.textContent = ergebnis.landmarks.length ? "Person erkannt" : "Keine Person im Bild";
     if (laeuft) {
       zeigeHinweis(ergebnis.landmarks.length ? posen[nummer].bewerte(ergebnis.landmarks[0]) : "");
       zaehle();
+      if (laeuft) takt();
     }
   }
   requestAnimationFrame(erkennen);
@@ -871,6 +1087,25 @@ function profilName() {
   const eingabe = profilFeld.value.trim() || "Gast";
   return Object.keys(lies("yoga-sessions", {})).find(n => n.toLowerCase() === eingabe.toLowerCase()) || eingabe;
 }
+
+// ---------- Startseite: Serie, Stärke, Noch üben, Ruhe ----------
+function wochenStart(zeit) {
+  const d = new Date(zeit);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  return d;
+}
+function tageInWoche(liste, montag) {
+  const bis = new Date(montag); bis.setDate(bis.getDate() + 7);
+  return new Set(liste.filter(e => e.id >= montag.getTime() && e.id < bis.getTime()).map(e => new Date(e.id).toDateString())).size;
+}
+function staerken(liste) {
+  const jePose = {};
+  liste.forEach(e => Object.entries(e.posen).forEach(([pose, x]) => (jePose[pose] ||= []).push(x.prozent)));
+  const rang = Object.keys(jePose).sort((a, b) => mittel(jePose[b]) - mittel(jePose[a]));
+  return { beste: rang[0], offen: rang.length > 1 ? rang.at(-1) : null };
+}
+
 
 function zeigeHistorie() {
   const gespeichert = lies("yoga-sessions", {});
@@ -885,37 +1120,44 @@ function zeigeHistorie() {
     return knopf;
   }));
 
-  const box = document.getElementById("historie");
   const liste = gespeichert[name] || [];
-  box.hidden = !liste.length;
-  if (!liste.length) return;
-
-  // Kleine Vorschau: drei Kennzahlen und eine Mini-Kurve
-  const titel = document.createElement("h3");
-  titel.textContent = "Verlauf von " + name;
-  const zahlen = document.createElement("div");
-  zahlen.className = "zahlen";
-  for (const [wert, text] of [[liste.length, liste.length === 1 ? "Session" : "Sessions"],
-      [mittel(liste.map(schnittVon)) + " %", "Durchschnitt"], [liste.at(-1).gefuehl || "–", "zuletzt"]]) {
-    const feld = document.createElement("div");
-    feld.appendChild(document.createElement("b")).textContent = wert;
-    feld.appendChild(document.createElement("span")).textContent = text;
-    zahlen.appendChild(feld);
+  const ziel = lies("yoga-ziel", 3);
+  const montag = wochenStart(Date.now());
+  const anzahl = tageInWoche(liste, montag);
+  // Serie: wie viele Wochen in Folge war das Ziel erreicht?
+  let serie = anzahl >= ziel ? 1 : 0;
+  for (const w = new Date(montag); ; serie++) {
+    w.setDate(w.getDate() - 7);
+    if (tageInWoche(liste, w) < ziel) break;
   }
-  const mehr = document.createElement("button");
-  mehr.textContent = "Ausführliche Übersicht";
-  mehr.addEventListener("click", () => zeigeDetails(name, liste));
-  box.replaceChildren(titel, zahlen, miniKurve(liste), mehr);
-}
+  const { beste, offen } = staerken(liste);
+  const genau = pose => mittel(liste.map(e => e.posen[pose]?.prozent).filter(w => w !== undefined)) + " % genau";
+  // Ruhe: diese Woche, verglichen mit der letzten
+  const ruheVon = (von, bis) => mittel(liste.filter(e => e.id >= von && e.id < bis)
+    .flatMap(e => Object.values(e.posen).map(x => x.ruhe)).filter(w => w != null));
+  const vorwoche = new Date(montag); vorwoche.setDate(vorwoche.getDate() - 7);
+  const ruheJetzt = ruheVon(montag.getTime(), Infinity), ruheAlt = ruheVon(vorwoche.getTime(), montag.getTime());
+  const ruhe = ruheJetzt ?? ruheVon(0, Infinity);
+  const ruheText = ruhe === null ? "nach deiner ersten Session" : ruheJetzt === null || ruheAlt === null ? "im Schnitt"
+    : ruheJetzt === ruheAlt ? "wie letzte Woche"
+    : Math.abs(ruheJetzt - ruheAlt) + (ruheJetzt > ruheAlt ? " mehr" : " weniger") + " als letzte Woche";
 
-function miniKurve(liste) {
-  const werte = liste.slice(-12).map(schnittVon);
-  const punkte = werte.map((w, i) => (werte.length === 1 ? 150 : 8 + i * 284 / (werte.length - 1)) + "," + (48 - w * 0.4));
-  const box = document.createElement("div");
-  box.innerHTML = `<svg width="300" height="56" viewBox="0 0 300 56">
-    <polyline fill="none" stroke="#f2a488" stroke-width="3" stroke-linecap="round" points="${punkte.join(" ")}"/>
-    <circle r="5" fill="#f2a488" cx="${punkte.at(-1).split(",")[0]}" cy="${punkte.at(-1).split(",")[1]}"/></svg>`;
-  return box;
+  const box = document.getElementById("historie");
+  // nur Zahlen, feste Texte und Posennamen aus der festen Liste
+  const kennzahl = (titel, wert, text) => `<div><span>${titel}</span><b>${wert}</b><span>${text}</span></div>`;
+  box.innerHTML = `<div class="kennzahlen">
+    <div class="serie">${stapel(liste.length, 26)}<div><span>${liste.length} Session${liste.length === 1 ? "" : "s"}</span>
+      <b>${serie ? serie + (serie === 1 ? " Woche" : " Wochen") + " Serie" : "Deine Serie"}</b>
+      <span>diese Woche ${anzahl} von <select id="ziel" aria-label="Wochenziel in Tagen">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option${n === ziel ? " selected" : ""}>${n}</option>`).join("")}</select></span></div></div>
+    ${kennzahl("Deine Stärke", alle[beste] ? beste : "–", alle[beste] ? genau(beste) : "noch offen")}
+    ${kennzahl("Noch üben", alle[offen] ? offen : "–", alle[offen] ? genau(offen) : "noch offen")}
+    ${kennzahl("Deine Ruhe", ruhe === null ? "–" : ruhe + " %", ruheText)}</div>`;
+  box.querySelector("#ziel").addEventListener("change", e => { speicher("yoga-ziel", Number(e.target.value)); zeigeHistorie(); });
+  if (liste.length) {
+    const mehr = Object.assign(document.createElement("button"), { textContent: "Ausführliche Übersicht", className: "leise-knopf" });
+    mehr.addEventListener("click", () => zeigeDetails(name, liste));
+    box.append(mehr);
+  }
 }
 
 function tabelleAus(kopf, zeilen) {
@@ -963,6 +1205,7 @@ function wechsleProfil() {
   zeigeHistorie();
 }
 profilFeld.addEventListener("input", wechsleProfil);
+baueBoegen();
 zeigeHistorie();
 </script>
 </body>
