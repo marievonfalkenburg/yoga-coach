@@ -316,11 +316,11 @@ function bewerteDreieck(landmarks) {
   const m = messe(landmarks);
   if (m.fehlt) return ZURUECK;
   if (m.stand < m.schulter * 1.8) return "Stell die Füße breiter auseinander";
-  if (Math.min(...m.knie) < 160) return "Streck die Beine";
   const p = m.p;
+  if (Math.abs(p[15].y - p[16].y) < m.rumpf * 0.9) return "Heb einen Arm nach oben, der andere zeigt nach unten";
+  if (Math.min(...m.knie) < 160) return "Streck die Beine";
   const neigung = Math.atan2(Math.abs(p[11].x + p[12].x - p[23].x - p[24].x), Math.abs(p[11].y + p[12].y - p[23].y - p[24].y)) * 180 / Math.PI;
   if (neigung < 35) return "Neig den Oberkörper zur Seite";
-  if (Math.abs(p[15].y - p[16].y) < m.rumpf * 0.9) return "Heb die Arme: einen nach oben, einen nach unten";
   return "Super, halte die Pose!";
 }
 
@@ -344,7 +344,7 @@ const alle = {
   Stuhl: { ansage: "Der Stuhl. Stell dich seitlich zur Kamera.", bewerte: bewerteStuhl },
   "Krieger II": { ansage: "Krieger II. Stell dich frontal hin, mit breiten Beinen.", bewerte: bewerteKrieger },
   "Göttin": { ansage: "Die Göttin. Stell dich frontal hin.", bewerte: bewerteGoettin },
-  Dreieck: { ansage: "Das Dreieck. Stell dich frontal hin.", bewerte: bewerteDreieck },
+  Dreieck: { ansage: "Das Dreieck. Stell dich frontal hin, mit breiten Beinen und einem Arm oben.", bewerte: bewerteDreieck },
   Vorbeuge: { ansage: "Die Vorbeuge. Stell dich seitlich zur Kamera.", bewerte: bewerteVorbeuge }
 };
 // Jede Session hat drei Posen (passend zu den drei Ecken der Pyramide)
@@ -781,7 +781,7 @@ function dialog(coachSpricht) {
 function kippe(text) {
   const grad = !text ? 0
     : text.startsWith("Super") ? 0
-    : /Arme|etwas höher/.test(text) ? 15
+    : /Arm|etwas höher/.test(text) ? 15
     : /Knie nach außen|tiefer|hintere/.test(text) ? 30 : 45;
   document.getElementById("ist").style.transform = "rotate(" + grad + "deg)";
 }
