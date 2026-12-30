@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yoga Coach</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; text-align: center; }
+  #buehne { position: relative; display: inline-block; max-width: 100%; transform: scaleX(-1); }
+  video { display: block; max-width: 100%; max-height: 75vh; }
+  #pose { font-size: 3rem; margin: 8px 0; }
+  #zeit { font-size: 3rem; margin: 8px 0; }
+  #feedback { font-size: 3.5rem; font-weight: bold; min-height: 2.5rem; margin: 8px 0; }
+  #vergleich table { margin: 8px auto; border-collapse: collapse; font-size: 1.3rem; }
+  #vergleich th, #vergleich td { border: 1px solid #ccc; padding: 6px 14px; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<h1>Yoga Coach</h1>
+<p><label>Dein Name: <input id="profil" placeholder="Gast"></label></p>
+<p><label>Stimme: <select id="stimme"></select></label> <button id="probe">Anhören</button></p>
+<button id="start">Kamera starten</button>
+<p>Sprachbefehle: „weiter“, „wiederholen“, „länger“ oder „länger 30“, „kürzer“ oder „kürzer 10“, „stopp“</p>
+<p>
+  <button data-befehl="weiter">weiter</button>
+  <button data-befehl="wiederholen">wiederholen</button>
+  <button data-befehl="länger">länger</button>
+  <button data-befehl="kürzer">kürzer</button>
+  <button data-befehl="ende">stopp</button>
+</p>
+<h2 id="pose"></h2>
+<p id="zeit"></p>
+<p id="status">Bereit.</p>
+<p id="mikrostatus">Mikrofon: noch nicht gestartet</p>
+<p id="feedback"></p>
+<div id="vergleich"></div>
+<div id="buehne">
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="skelett"></canvas>
+</div>
+
+<script type="module">
+import { PoseLandmarker, FilesetResolver, DrawingUtils }
+  from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("skelett");
+const ctx = canvas.getContext("2d");
+const status = document.getElementById("status");
+const feedback = document.getElementById("feedback");
+const startKnopf = document.getElementById("start");
+const poseTitel = document.getElementById("pose");
+const zeitAnzeige = document.getElementById("zeit");
+const stimmenListe = document.getElementById("stimme");
+const mikroAnzeige = document.getElementById("mikrostatus");
+const profilFeld = document.getElementById("profil");
+const vergleich = document.getElementById("vergleich");
+const zeichner = new DrawingUtils(ctx);
+let erkenner;
+let letzteZeit = -1;
+
+startKnopf.addEventListener("click", async () => {
+  startKnopf.disabled = true;
+  starteMikro();
+  if (erkenner) return starteSession(); // neue Session, Kamera läuft schon
+  sage("Kamera wird gestartet.", true); // direkt beim Klick, damit der Browser Ton erlaubt
+  try {
+    status.textContent = "Kamera wird gestartet …";
+    // Mikrofon gleich mit anfragen, damit der Browser einmal nach beidem fragt
+    try {
+      const ton = await navigator.mediaDevices.getUserMedia({ audio: true });
+      ton.getTracks().forEach(spur => spur.stop());
+    } catch (fehler) {
+      mikroGesperrt = true;
+      mikroAnzeige.textContent = "Mikrofon: kein Zugriff (" + fehler.name + ")";
+    }
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } });
+    await video.play();
+
+    status.textContent = "Modell wird geladen …";
+    const dateien = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    erkenner = await PoseLandmarker.createFromOptions(dateien, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+      },
+      runningMode: "VIDEO",
+      numPoses: 1
+    });
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    starteSession();
+    erkennen();
+  } catch (fehler) {
+    console.error(fehler);
+    status.textContent = "Fehler: " + fehler.message;
+    startKnopf.disabled = false;
+  }
+});
+
+// Winkel am Punkt b (in Grad), z. B. Hüfte - Knie - Knöchel
+function winkel(a, b, c) {
+  const w = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+  const grad = Math.abs(w * 180 / Math.PI);
+  return grad > 180 ? 360 - grad : grad;
+}
+
+// Rechnet in Pixel um, sonst verzerrt das Bildformat die Winkel
+function inPixel(landmarks) {
+  return landmarks.map(l => ({ x: l.x * canvas.width, y: l.y * canvas.height, sichtbar: l.visibility }));
+}
+const ZURUECK = "Geh etwas zurück, bis man dich ganz sieht";
+
+// Jede Bewertung gibt nur den wichtigsten Hinweis zurück
+function bewerteBaum(landmarks) {
+  const p = inPixel(landmarks);
+  // Nur Schultern, Hüften und Knie müssen sicher erkannt sein, dazu mindestens ein Fuß.
+  // Der angehobene Fuß und die Hände werden beim Baum oft kurz verdeckt.
+  if ([11, 12, 23, 24, 25, 26].some(i => p[i].sichtbar < 0.3) ||
+      Math.max(p[27].sichtbar, p[28].sichtbar) < 0.3) {
+    return "Geh etwas zurück, bis man dich ganz sieht";
+  }
+  const links = { huefte: p[23], knie: p[25], winkel: winkel(p[23], p[25], p[27]) };
+  const rechts = { huefte: p[24], knie: p[26], winkel: winkel(p[24], p[26], p[28]) };
+  const [standbein, spielbein] = links.winkel > rechts.winkel ? [links, rechts] : [rechts, links];
+  const hueftbreite = Math.abs(p[23].x - p[24].x);
+
+  if (spielbein.winkel > 100) return "Setz einen Fuß an das andere Bein";
+  if (standbein.winkel < 165) return "Streck dein Standbein";
+  if (Math.abs(spielbein.knie.x - spielbein.huefte.x) < hueftbreite * 0.6) return "Dreh das angewinkelte Knie nach außen";
+  // Handgelenke müssen über der Nase sein (y wird nach unten größer)
+  if (p[15].y > p[0].y || p[16].y > p[0].y) return "Heb die Arme über den Kopf";
+  return "Super, halte die Pose!";
+}
+
+// Stuhl: seitlich zur Kamera, ausgewertet wird die besser sichtbare Körperseite
+function bewerteStuhl(landmarks) {
+  const p = inPixel(landmarks);
+  const s = p[23].sichtbar + p[25].sichtbar > p[24].sichtbar + p[26].sichtbar
+    ? [11, 15, 23, 25, 27] : [12, 16, 24, 26, 28];
+  const [schulter, hand, huefte, knie, fuss] = s.map(i => p[i]);
+  if ([schulter, huefte, knie, fuss].some(q => q.sichtbar < 0.3)) return ZURUECK;
+  if (Math.abs(p[11].x - p[12].x) > Math.abs(schulter.y - huefte.y) * 0.45) return "Stell dich seitlich zur Kamera";
+  const kniewinkel = winkel(huefte, knie, fuss);
+  if (kniewinkel > 140) return "Geh tiefer in die Knie";
+  if (kniewinkel < 70) return "Komm etwas höher";
+  if (hand.y > schulter.y) return "Heb die Arme nach vorn oben";
+  return "Super, halte die Pose!";
+}
+
+// Krieger zwei: frontal, weiter Stand, ein Knie gebeugt, Arme waagerecht
+function bewerteKrieger(landmarks) {
+  const p = inPixel(landmarks);
+  if ([11, 12, 23, 24, 25, 26, 27, 28].some(i => p[i].sichtbar < 0.3)) return ZURUECK;
+  const schulterbreite = Math.abs(p[11].x - p[12].x);
+  const rumpf = Math.abs(p[23].y - p[11].y);
+  if (Math.abs(p[27].x - p[28].x) < schulterbreite * 2) return "Stell die Füße breiter auseinander";
+  const links = winkel(p[23], p[25], p[27]);
+  const rechts = winkel(p[24], p[26], p[28]);
+  if (Math.min(links, rechts) > 140) return "Beug ein Knie";
+  if (Math.max(links, rechts) < 160) return "Streck das hintere Bein";
+  if (Math.abs(p[15].y - p[11].y) > rumpf * 0.25 || Math.abs(p[16].y - p[12].y) > rumpf * 0.25) {
+    return "Halte die Arme waagerecht auf Schulterhöhe";
+  }
+  return "Super, halte die Pose!";
+}
+
+// ---------- Ablauf ----------
+const posen = [
+  { name: "Baum", ansage: "Der Baum. Stell dich frontal hin.", bewerte: bewerteBaum },
+  { name: "Stuhl", ansage: "Der Stuhl. Stell dich seitlich zur Kamera.", bewerte: bewerteStuhl },
+  { name: "Krieger zwei", ansage: "Krieger zwei. Stell dich frontal hin, mit breiten Beinen.", bewerte: bewerteKrieger }
+];
+let nummer = 0, dauer = 20, gehalten = 0, letzterTakt = 0, laeuft = false;
+let ergebnisse = [];
+let fastFertig = false;
+let aktiv = 0, sessionId = 0, profil = "Gast";
+
+function starteSession() {
+  nummer = 0; dauer = 20; ergebnisse = posen.map(() => null);
+  sessionId = Date.now();
+  vergleich.replaceChildren();
+  profil = profilFeld.value.trim() || "Gast";
+  speicher("yoga-profil", profil);
+  laeuft = true;
+  startePose("Los geht's. ");
+}
+
+function startePose(vorweg = "") {
+  gehalten = 0; aktiv = 0; fastFertig = false; neuerHinweis = ""; zuletztGesagt = "";
+  feedback.textContent = "";
+  poseTitel.textContent = posen[nummer].name;
+  sage(vorweg + posen[nummer].ansage, true);
+}
+
+function naechstePose(vorweg = "") {
+  if (nummer === posen.length - 1) return beende(vorweg);
+  nummer++;
+  startePose(vorweg);
+}
+
+function beende(vorweg = "") {
+  laeuft = false;
+  poseTitel.textContent = "Session beendet";
+  zeitAnzeige.textContent = "";
+  feedback.textContent = "";
+  sage(vorweg + "Fertig. " + speichereUndVergleiche(), true);
+  startKnopf.textContent = "Neue Session";
+  startKnopf.disabled = false;
+}
+
+// ---------- Profil und Vergleich ----------
+// Gespeichert wird nur in diesem Browser auf diesem Gerät
+function lies(schluessel, ersatz) {
+  try { return JSON.parse(localStorage.getItem(schluessel)) ?? ersatz; } catch (fehler) { return ersatz; }
+}
+function speicher(schluessel, wert) {
+  try { localStorage.setItem(schluessel, JSON.stringify(wert)); } catch (fehler) { console.warn(fehler); }
+}
+profilFeld.value = lies("yoga-profil", "");
+
+// Zeigt eine Tabelle und gibt den gesprochenen Satz zurück
+function speichereUndVergleiche() {
+  if (ergebnisse.every(e => !e)) return "Es gab noch nichts zu speichern.";
+  const alle = lies("yoga-sessions", {});
+  const frueher = (alle[profil] || []).filter(x => x.id !== sessionId);
+  alle[profil] = [...frueher, { id: sessionId, posen: Object.fromEntries(
+    posen.map((p, i) => [p.name, ergebnisse[i]]).filter(([, e]) => e)) }];
+  speicher("yoga-sessions", alle);
+
+  const tabelle = document.createElement("table");
+  const zeile = (felder, art = "td") => {
+    const tr = tabelle.insertRow();
+    for (const feld of felder) tr.appendChild(document.createElement(art)).textContent = feld;
+  };
+  zeile(["Pose", "Gehalten", "Genauigkeit", "Letztes Mal"], "th");
+  const saetze = [];
+  posen.forEach((pose, i) => {
+    const jetzt = ergebnisse[i];
+    if (!jetzt) return;
+    const alt = [...frueher].reverse().find(x => x.posen[pose.name])?.posen[pose.name];
+    zeile([pose.name, jetzt.sekunden + " s", jetzt.prozent + " %", alt ? alt.prozent + " %" : "–"]);
+    let satz = pose.name + ": " + jetzt.prozent + " Prozent genau";
+    if (alt) {
+      const d = jetzt.prozent - alt.prozent;
+      satz += d > 5 ? ", besser als beim letzten Mal" : d < -5 ? ", etwas schwächer als beim letzten Mal" : ", wie beim letzten Mal";
+    }
+    saetze.push(satz);
+  });
+  vergleich.replaceChildren(tabelle);
+  return saetze.join(". ") + ".";
+}
+
+// Merkt sich Haltezeit und Anteil der Zeit, in der die Pose gestimmt hat
+function merke() {
+  if (aktiv < 3) return; // sofort übersprungen: nicht werten
+  ergebnisse[nummer] = { sekunden: Math.floor(Math.min(gehalten, dauer)), prozent: Math.min(100, Math.round(gehalten / aktiv * 100)) };
+}
+
+// Die Zeit zählt nur, solange die Pose stimmt
+function zaehle() {
+  const jetzt = performance.now();
+  const schritt = Math.min((jetzt - letzterTakt) / 1000, 0.2);
+  // Zeit zählt erst, wenn man im Bild ist
+  if (feedback.textContent && !feedback.textContent.startsWith("Geh etwas zurück")) aktiv += schritt;
+  if (feedback.textContent.startsWith("Super")) gehalten += schritt;
+  letzterTakt = jetzt;
+  merke();
+  zeitAnzeige.textContent = Math.floor(gehalten) + " von " + dauer + " Sekunden";
+  if (!fastFertig && gehalten >= dauer - 5) {
+    fastFertig = true;
+    sage("Noch fünf Sekunden.", true);
+  }
+  if (gehalten >= dauer) naechstePose("Geschafft. ");
+}
+
+// Liest aus dem Gehörten eine Zahl, z. B. "länger 30" oder "länger dreißig"
+function zahlAus(text) {
+  const ziffern = text.match(/\d+/);
+  if (ziffern) return Number(ziffern[0]);
+  const worte = { "fünf": 5, zehn: 10, "fünfzehn": 15, zwanzig: 20, "dreißig": 30, vierzig: 40, "fünfzig": 50, sechzig: 60 };
+  const treffer = text.toLowerCase().split(/[^a-zäöüß]+/).find(w => w in worte);
+  return treffer ? worte[treffer] : null;
+}
+
+// Jede Bestätigung wird gesprochen, aber ohne Befehlswörter (das Mikrofon hört mit)
+function befehl(wort, sekunden = 10) {
+  // Nach dem Ende startet "wiederholen" die letzte Pose noch einmal
+  if (!laeuft) {
+    if (wort === "wiederholen" && ergebnisse.length) {
+      laeuft = true;
+      startKnopf.disabled = true;
+      startePose("Noch einmal. ");
+    }
+    return;
+  }
+  if (wort === "weiter") naechstePose("Okay, nächste Pose. ");
+  else if (wort === "wiederholen") startePose("Noch einmal. ");
+  else if (wort === "länger" || wort === "kürzer") {
+    dauer = wort === "länger" ? Math.min(180, dauer + sekunden) : Math.max(10, dauer - sekunden);
+    fastFertig = false;
+    sage(dauer + " Sekunden.", true); // kurz halten, damit man schnell wieder sprechen kann
+  }
+  else if (wort === "ende") beende();
+}
+document.querySelectorAll("[data-befehl]").forEach(k => k.addEventListener("click", () => befehl(k.dataset.befehl)));
+
+// ---------- Spracherkennung ----------
+const Erkennung = window.SpeechRecognition || window.webkitSpeechRecognition;
+let mikro, hoert = false, mikroGesperrt = false, mikroFehler = "";
+
+// Wortanfang reicht, damit z. B. auch "kürze" oder "wiederhole" zählt
+const muster = { weiter: /^weiter$/, wiederholen: /^wiederhol/, "länger": /^länger/, "kürzer": /^(kürz|kirche$)/, ende: /^(stopp?|beende|beenden|ende)$/ };
+let verbraucht = {}, wartend = {}; // je Satz: schon ausgeführte Befehle und laufende Wartezeit
+
+function verarbeite(i, text, fertig, abgewartet = false) {
+  clearTimeout(wartend[i]);
+  mikroAnzeige.textContent = "Verstanden: „" + text.trim() + "“";
+  const woerter = text.toLowerCase().split(/[^a-zäöüß0-9]+/);
+  const funde = [];
+  woerter.forEach((wort, stelle) => {
+    const name = Object.keys(muster).find(n => muster[n].test(wort));
+    if (name) funde.push({ name, stelle });
+  });
+  for (let n = verbraucht[i] || 0; n < funde.length; n++) {
+    const { name, stelle } = funde[n];
+    const danach = woerter.slice(stelle + 1, funde[n + 1]?.stelle).join(" ");
+    const zahl = zahlAus(danach);
+    // Bei länger/kürzer kurz warten, ob noch eine Zahl kommt
+    if ((name === "länger" || name === "kürzer") && !zahl && !fertig && !abgewartet && n === funde.length - 1) {
+      wartend[i] = setTimeout(() => verarbeite(i, text, fertig, true), 900);
+      return;
+    }
+    verbraucht[i] = n + 1;
+    befehl(name, zahl || 10);
+  }
+}
+
+function starteMikro() {
+  if (!Erkennung) {
+    mikroAnzeige.textContent = "Mikrofon: Dieser Browser kann keine Spracherkennung";
+    return;
+  }
+  if (mikro) return;
+  mikro = new Erkennung();
+  mikro.lang = "de-DE";
+  mikro.continuous = true;
+  mikro.onstart = () => { verbraucht = {}; hoert = true; mikroFehler = ""; mikroAnzeige.textContent = "Mikrofon: 🎤 ich höre zu"; };
+  mikro.onend = () => {
+    hoert = false;
+    if (!mikroGesperrt && !mikroFehler) mikroAnzeige.textContent = "Mikrofon: Pause";
+  };
+  mikro.onerror = (e) => {
+    if (e.error === "aborted" || e.error === "no-speech") return; // normal
+    mikroFehler = e.error;
+    mikroAnzeige.textContent = "Mikrofon-Fehler: " + e.error;
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") mikroGesperrt = true;
+  };
+  mikro.interimResults = true; // schon während des Sprechens reagieren
+  mikro.onresult = (e) => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      verarbeite(i, e.results[i][0].transcript, e.results[i].isFinal);
+    }
+  };
+  // Mikrofon bleibt durchgehend an, damit der Browser nicht ständig neu fragt.
+  // Die Ansagen des Coaches enthalten deshalb keines der Befehlswörter.
+  setInterval(() => {
+    if (!hoert && !mikroGesperrt) {
+      try { mikro.start(); } catch (fehler) { /* startet schon */ }
+    }
+  }, 300);
+}
+
+// ---------- Stimme ----------
+function ladeStimmen() {
+  const stimmen = speechSynthesis.getVoices().filter(v => v.lang.startsWith("de"));
+  // natürlich klingende Stimmen zuerst
+  const rang = v => v.name.includes("Natural") ? 0 : v.name.includes("Google") ? 1 : 2;
+  stimmen.sort((a, b) => rang(a) - rang(b));
+  const gewaehlt = stimmenListe.value;
+  stimmenListe.replaceChildren(...stimmen.map(v => new Option(v.name, v.name)));
+  if (stimmen.some(v => v.name === gewaehlt)) stimmenListe.value = gewaehlt;
+}
+speechSynthesis.onvoiceschanged = ladeStimmen;
+ladeStimmen();
+document.getElementById("probe").addEventListener("click", () => sage("Hallo, ich bin dein Yoga Coach.", true));
+
+// Wechselt den Hinweis erst, wenn er eine Weile gleich bleibt (gegen Flackern)
+let neuerHinweis = "";
+let neuSeit = 0;
+function zeigeHinweis(text) {
+  if (text !== neuerHinweis) {
+    neuerHinweis = text;
+    neuSeit = performance.now();
+  }
+  if (performance.now() - neuSeit > 700) {
+    feedback.textContent = text;
+    sprich(text);
+  }
+}
+
+// Sprachausgabe: neuen Hinweis sofort sagen, denselben erst nach 7 Sekunden wiederholen
+let zuletztGesagt = "";
+let gesagtUm = 0;
+function sprich(text) {
+  if (!text || speechSynthesis.speaking) return;
+  const gleich = text === zuletztGesagt;
+  // Lob nicht ständig wiederholen
+  if (gleich && (text.startsWith("Super") || performance.now() - gesagtUm < 7000)) return;
+  zuletztGesagt = text;
+  gesagtUm = performance.now();
+  sage(text);
+}
+
+function sage(text, sofort = false) {
+  if (sofort) speechSynthesis.cancel();
+  const aeusserung = new SpeechSynthesisUtterance(text);
+  aeusserung.lang = "de-DE";
+  const stimme = speechSynthesis.getVoices().find(v => v.name === stimmenListe.value);
+  if (stimme) aeusserung.voice = stimme;
+  speechSynthesis.speak(aeusserung);
+}
+
+// Läuft für jedes neue Kamerabild
+function erkennen() {
+  if (video.currentTime !== letzteZeit) {
+    letzteZeit = video.currentTime;
+    const ergebnis = erkenner.detectForVideo(video, performance.now());
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const punkte of ergebnis.landmarks) {
+      zeichner.drawConnectors(punkte, PoseLandmarker.POSE_CONNECTIONS, { color: "#00c853", lineWidth: 4 });
+      zeichner.drawLandmarks(punkte, { color: "#ffffff", radius: 4 });
+    }
+    status.textContent = ergebnis.landmarks.length ? "Person erkannt" : "Keine Person im Bild";
+    if (laeuft) {
+      zeigeHinweis(ergebnis.landmarks.length ? posen[nummer].bewerte(ergebnis.landmarks[0]) : "");
+      zaehle();
+    }
+  }
+  requestAnimationFrame(erkennen);
+}
+</script>
+</body>
+</html>
