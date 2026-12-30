@@ -64,6 +64,26 @@
   #frage h2 { margin: 0 0 14px; }
   .befehle-wahl { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
   [hidden] { display: none !important; }
+  #profile { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
+  #profile button { padding: 4px 14px; font-size: .85rem; }
+  #profile button.aktiv { background: var(--ich-hell); border-color: var(--ich); }
+  #historie { max-width: 640px; margin: 0 auto 20px; padding: 24px; overflow-x: auto; }
+  #historie h2 { margin: 0 0 12px; }
+  #historie table { margin: 14px auto 0; border-collapse: collapse; }
+  #historie th, #historie td { border-bottom: 1px solid var(--rand); padding: 6px 14px; }
+  body.laeuft #historie, #vergleich:not(:empty) ~ #historie { display: none; }
+  #historie { max-width: 460px; }
+  #historie .zahlen { display: flex; justify-content: space-around; margin: 0 0 8px; }
+  #historie .zahlen b { display: block; font-size: 1.6rem; font-family: Fraunces, Georgia, serif; font-weight: 500; }
+  #historie .zahlen span { font-size: .8rem; color: var(--leise); }
+  #historie button { margin-top: 12px; }
+  #details { max-width: 720px; margin: 0 auto 20px; padding: 24px; overflow-x: auto; }
+  #details h3 { margin: 24px 0 8px; }
+  #details table { margin: 0 auto; border-collapse: collapse; }
+  #details th, #details td { border-bottom: 1px solid var(--rand); padding: 6px 14px; }
+  body.details .start-karte, body.details #historie, body.details #vergleich, body.details .raster,
+  body.details #frage, body.details .befehle { display: none !important; }
+  body.laeuft #details { display: none; }
 </style>
 </head>
 <body>
@@ -80,12 +100,16 @@
 <div class="karte start-karte">
   <h2>Bereit für deine Praxis?</h2>
   <p id="posenliste"></p>
-  <label>Dein Name <input id="profil" placeholder="Gast"></label>
+  <label>Dein Name <input id="profil" placeholder="Gast" autocomplete="off"></label>
+  <div id="profile"></div>
   <label>Session <select id="sequenz"></select></label>
   <label>Stimme des Coaches <select id="stimme"></select></label>
   <button id="probe">Stimme anhören</button>
   <button id="start">Kamera starten</button>
 </div>
+
+<div id="historie" class="karte" hidden></div>
+<div id="details" class="karte" hidden></div>
 
 <div class="raster">
   <div class="bild">
@@ -379,7 +403,8 @@ function starteSession() {
   leere();
   dialog(false);
   vergleich.replaceChildren();
-  profil = profilFeld.value.trim() || "Gast";
+  profil = profilName();
+  profilFeld.value = profil;
   speicher("yoga-profil", profil);
   laeuft = true;
   startePose("Los geht's. ");
@@ -439,6 +464,7 @@ function merkeGefuehl(gefuehl) {
   heute.gefuehl = gefuehl;
   speicher("yoga-sessions", gespeichert);
   vergleich.replaceChildren(vergleich.children[0], vergleich.children[1], zeichneVerlauf(liste));
+  zeigeHistorie();
   const stufe = { leicht: 1, mittel: 2, schwer: 3 };
   if (!davor) return "Gemerkt. ";
   const d = stufe[gefuehl] - stufe[davor.gefuehl];
@@ -464,6 +490,7 @@ function starteNeu(name) {
 }
 
 function beende(vorweg = "") {
+  setTimeout(zeigeHistorie, 0); // erst nach dem Speichern
   laeuft = false;
   document.body.classList.remove("laeuft");
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -837,6 +864,106 @@ function erkennen() {
   }
   requestAnimationFrame(erkennen);
 }
+
+// ---------- Profile und Verlauf auf der Startseite ----------
+// "marie" und "Marie" sind dasselbe Profil
+function profilName() {
+  const eingabe = profilFeld.value.trim() || "Gast";
+  return Object.keys(lies("yoga-sessions", {})).find(n => n.toLowerCase() === eingabe.toLowerCase()) || eingabe;
+}
+
+function zeigeHistorie() {
+  const gespeichert = lies("yoga-sessions", {});
+  const name = profilName();
+
+  // vorhandene Profile zum Anklicken
+  document.getElementById("profile").replaceChildren(...Object.keys(gespeichert).map(n => {
+    const knopf = document.createElement("button");
+    knopf.textContent = n;
+    if (n === name) knopf.className = "aktiv";
+    knopf.addEventListener("click", () => { profilFeld.value = n; wechsleProfil(); });
+    return knopf;
+  }));
+
+  const box = document.getElementById("historie");
+  const liste = gespeichert[name] || [];
+  box.hidden = !liste.length;
+  if (!liste.length) return;
+
+  // Kleine Vorschau: drei Kennzahlen und eine Mini-Kurve
+  const titel = document.createElement("h3");
+  titel.textContent = "Verlauf von " + name;
+  const zahlen = document.createElement("div");
+  zahlen.className = "zahlen";
+  for (const [wert, text] of [[liste.length, liste.length === 1 ? "Session" : "Sessions"],
+      [mittel(liste.map(schnittVon)) + " %", "Durchschnitt"], [liste.at(-1).gefuehl || "–", "zuletzt"]]) {
+    const feld = document.createElement("div");
+    feld.appendChild(document.createElement("b")).textContent = wert;
+    feld.appendChild(document.createElement("span")).textContent = text;
+    zahlen.appendChild(feld);
+  }
+  const mehr = document.createElement("button");
+  mehr.textContent = "Ausführliche Übersicht";
+  mehr.addEventListener("click", () => zeigeDetails(name, liste));
+  box.replaceChildren(titel, zahlen, miniKurve(liste), mehr);
+}
+
+function miniKurve(liste) {
+  const werte = liste.slice(-12).map(schnittVon);
+  const punkte = werte.map((w, i) => (werte.length === 1 ? 150 : 8 + i * 284 / (werte.length - 1)) + "," + (48 - w * 0.4));
+  const box = document.createElement("div");
+  box.innerHTML = `<svg width="300" height="56" viewBox="0 0 300 56">
+    <polyline fill="none" stroke="#f2a488" stroke-width="3" stroke-linecap="round" points="${punkte.join(" ")}"/>
+    <circle r="5" fill="#f2a488" cx="${punkte.at(-1).split(",")[0]}" cy="${punkte.at(-1).split(",")[1]}"/></svg>`;
+  return box;
+}
+
+function tabelleAus(kopf, zeilen) {
+  const tabelle = document.createElement("table");
+  [kopf, ...zeilen].forEach((felder, i) => {
+    const tr = tabelle.insertRow();
+    for (const feld of felder) tr.appendChild(document.createElement(i ? "td" : "th")).textContent = feld;
+  });
+  return tabelle;
+}
+
+// Eigene Ansicht mit allen Werten
+function zeigeDetails(name, liste) {
+  const box = document.getElementById("details");
+  const element = (art, text) => Object.assign(document.createElement(art), { textContent: text });
+  const zurueck = element("button", "← Zurück");
+  zurueck.addEventListener("click", schliesseDetails);
+
+  const jePose = {};
+  liste.forEach(e => Object.entries(e.posen).forEach(([pose, x]) => (jePose[pose] ||= []).push(x)));
+  const posenZeilen = Object.entries(jePose).map(([pose, w]) => [pose, w.length,
+    mittel(w.map(x => x.prozent)) + " %", Math.max(...w.map(x => x.prozent)) + " %", w.at(-1).prozent + " %"]);
+  const sessionZeilen = [...liste].reverse().map(e => [
+    new Date(e.id).toLocaleDateString("de-DE"), e.sequenz || "–", schnittVon(e) + " %", e.gefuehl || "–"]);
+
+  box.replaceChildren(zurueck, element("h2", "Übersicht von " + name), zeichneVerlauf(liste),
+    element("h3", "Deine Posen"), tabelleAus(["Pose", "Geübt", "Durchschnitt", "Bestwert", "Zuletzt"], posenZeilen),
+    element("h3", "Alle Sessions"), tabelleAus(["Datum", "Session", "Genauigkeit", "Gefühl"], sessionZeilen));
+  box.hidden = false;
+  document.body.classList.add("details");
+  window.scrollTo(0, 0);
+}
+
+function schliesseDetails() {
+  document.getElementById("details").hidden = true;
+  document.body.classList.remove("details");
+}
+
+// Beim Profilwechsel alte Ergebnisse und offene Fragen ausblenden
+function wechsleProfil() {
+  if (laeuft) return;
+  vergleich.replaceChildren();
+  zeigeFrage("");
+  speicher("yoga-profil", profilFeld.value.trim());
+  zeigeHistorie();
+}
+profilFeld.addEventListener("input", wechsleProfil);
+zeigeHistorie();
 </script>
 </body>
 </html>
