@@ -60,17 +60,28 @@
   #vergleich table { margin: 0 auto; border-collapse: collapse; }
   #vergleich th, #vergleich td { border-bottom: 1px solid var(--rand); padding: 8px 18px; }
   .rauten { display: flex; justify-content: center; gap: 60px; flex-wrap: wrap; margin: 20px 0 0; }
+  #frage { padding: 20px; margin-bottom: 20px; }
+  #frage h2 { margin: 0 0 14px; }
+  .befehle-wahl { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <h1><svg width="26" height="24" viewBox="0 0 26 24" style="margin:0"><polygon points="13,2 24,22 2,22" style="fill:var(--ich)"/></svg>Yoga Coach</h1>
 
+<div id="frage" class="karte" hidden>
+  <h2 id="fragetext"></h2>
+  <div id="wahl-gefuehl" class="befehle-wahl"><button data-befehl="leicht">leicht</button><button data-befehl="mittel">mittel</button><button data-befehl="schwer">schwer</button></div>
+  <div id="wahl-weiter" class="befehle-wahl"><button data-befehl="weiter">weiter zur nächsten Session</button><button data-befehl="ende">beenden</button></div>
+</div>
+
 <div id="vergleich"></div>
 
 <div class="karte start-karte">
   <h2>Bereit für deine Praxis?</h2>
-  <p>Baum, Stuhl und Krieger II – dein Coach schaut zu.</p>
+  <p id="posenliste"></p>
   <label>Dein Name <input id="profil" placeholder="Gast"></label>
+  <label>Session <select id="sequenz"></select></label>
   <label>Stimme des Coaches <select id="stimme"></select></label>
   <button id="probe">Stimme anhören</button>
   <button id="start">Kamera starten</button>
@@ -110,7 +121,7 @@
           <polygon id="mitte" points="50,87 150,87 100,174" fill-opacity="0"/>
         </g>
         <g text-anchor="middle" font-size="13">
-          <text x="50" y="150">Baum</text><text x="150" y="150">Stuhl</text><text x="100" y="62">Krieger</text>
+          <text x="50" y="150" id="name0">Baum</text><text x="150" y="150" id="name1">Stuhl</text><text x="100" y="62" id="name2">Krieger II</text>
         </g>
       </svg>
     </div>
@@ -260,12 +271,101 @@ function bewerteKrieger(landmarks) {
   return "Super, halte die Pose!";
 }
 
+// Gemeinsame Messwerte für die stehenden Posen
+function messe(landmarks) {
+  const p = inPixel(landmarks);
+  return {
+    p,
+    fehlt: [11, 12, 23, 24, 25, 26, 27, 28].some(i => p[i].sichtbar < 0.3),
+    schulter: Math.abs(p[11].x - p[12].x),
+    rumpf: Math.hypot(p[23].x - p[11].x, p[23].y - p[11].y),
+    stand: Math.abs(p[27].x - p[28].x),
+    knie: [winkel(p[23], p[25], p[27]), winkel(p[24], p[26], p[28])]
+  };
+}
+const armeSeitlich = (p, rumpf) => Math.abs(p[15].y - p[11].y) < rumpf * 0.25 && Math.abs(p[16].y - p[12].y) < rumpf * 0.25;
+
+function bewerteBerg(landmarks) {
+  const m = messe(landmarks);
+  if (m.fehlt) return ZURUECK;
+  if (m.stand > m.schulter * 0.9) return "Stell die Füße zusammen";
+  if (Math.min(...m.knie) < 165) return "Streck die Beine";
+  if (m.p[15].y > m.p[0].y || m.p[16].y > m.p[0].y) return "Heb die Arme über den Kopf";
+  return "Super, halte die Pose!";
+}
+
+function bewerteStern(landmarks) {
+  const m = messe(landmarks);
+  if (m.fehlt) return ZURUECK;
+  if (m.stand < m.schulter * 2) return "Stell die Füße breiter auseinander";
+  if (Math.min(...m.knie) < 160) return "Streck die Beine";
+  if (!armeSeitlich(m.p, m.rumpf)) return "Halte die Arme waagerecht auf Schulterhöhe";
+  return "Super, halte die Pose!";
+}
+
+function bewerteGoettin(landmarks) {
+  const m = messe(landmarks);
+  if (m.fehlt) return ZURUECK;
+  if (m.stand < m.schulter * 1.8) return "Stell die Füße breiter auseinander";
+  if (Math.max(...m.knie) > 145) return "Geh tiefer in die Knie";
+  if (m.p[15].y > m.p[11].y || m.p[16].y > m.p[12].y) return "Heb die Arme, die Hände auf Kopfhöhe";
+  return "Super, halte die Pose!";
+}
+
+function bewerteDreieck(landmarks) {
+  const m = messe(landmarks);
+  if (m.fehlt) return ZURUECK;
+  if (m.stand < m.schulter * 1.8) return "Stell die Füße breiter auseinander";
+  if (Math.min(...m.knie) < 160) return "Streck die Beine";
+  const p = m.p;
+  const neigung = Math.atan2(Math.abs(p[11].x + p[12].x - p[23].x - p[24].x), Math.abs(p[11].y + p[12].y - p[23].y - p[24].y)) * 180 / Math.PI;
+  if (neigung < 35) return "Neig den Oberkörper zur Seite";
+  if (Math.abs(p[15].y - p[16].y) < m.rumpf * 0.9) return "Heb die Arme: einen nach oben, einen nach unten";
+  return "Super, halte die Pose!";
+}
+
+function bewerteVorbeuge(landmarks) {
+  const p = inPixel(landmarks);
+  const seite = p[23].sichtbar + p[25].sichtbar > p[24].sichtbar + p[26].sichtbar ? [11, 23, 25, 27] : [12, 24, 26, 28];
+  const [schulter, huefte, knie, fuss] = seite.map(i => p[i]);
+  if ([schulter, huefte, knie, fuss].some(q => q.sichtbar < 0.3)) return ZURUECK;
+  const rumpf = Math.hypot(schulter.x - huefte.x, schulter.y - huefte.y);
+  if (Math.abs(p[11].x - p[12].x) > rumpf * 0.45) return "Stell dich seitlich zur Kamera";
+  if (winkel(huefte, knie, fuss) < 150) return "Streck die Beine";
+  if (winkel(schulter, huefte, knie) > 100) return "Beug dich tiefer nach vorn";
+  return "Super, halte die Pose!";
+}
+
 // ---------- Ablauf ----------
-const posen = [
-  { name: "Baum", ansage: "Der Baum. Stell dich frontal hin.", bewerte: bewerteBaum },
-  { name: "Stuhl", ansage: "Der Stuhl. Stell dich seitlich zur Kamera.", bewerte: bewerteStuhl },
-  { name: "Krieger zwei", ansage: "Krieger zwei. Stell dich frontal hin, mit breiten Beinen.", bewerte: bewerteKrieger }
-];
+const alle = {
+  Berg: { ansage: "Der Berg. Stell dich frontal hin.", bewerte: bewerteBerg },
+  Baum: { ansage: "Der Baum. Stell dich frontal hin.", bewerte: bewerteBaum },
+  Stern: { ansage: "Der Stern. Stell dich frontal hin.", bewerte: bewerteStern },
+  Stuhl: { ansage: "Der Stuhl. Stell dich seitlich zur Kamera.", bewerte: bewerteStuhl },
+  "Krieger II": { ansage: "Krieger II. Stell dich frontal hin, mit breiten Beinen.", bewerte: bewerteKrieger },
+  "Göttin": { ansage: "Die Göttin. Stell dich frontal hin.", bewerte: bewerteGoettin },
+  Dreieck: { ansage: "Das Dreieck. Stell dich frontal hin.", bewerte: bewerteDreieck },
+  Vorbeuge: { ansage: "Die Vorbeuge. Stell dich seitlich zur Kamera.", bewerte: bewerteVorbeuge }
+};
+// Jede Session hat drei Posen (passend zu den drei Ecken der Pyramide)
+const sequenzen = {
+  "Balance": ["Berg", "Baum", "Stern"],
+  "Kraft": ["Stuhl", "Krieger II", "Göttin"],
+  "Dehnung": ["Stern", "Dreieck", "Vorbeuge"]
+};
+const sequenzWahl = document.getElementById("sequenz");
+sequenzWahl.replaceChildren(...Object.keys(sequenzen).map(n => new Option(n, n)));
+let posen = [], sequenz = "";
+
+function waehleSequenz(name) {
+  sequenz = name;
+  sequenzWahl.value = name;
+  posen = sequenzen[name].map(p => ({ name: p, ...alle[p] }));
+  posen.forEach((p, i) => document.getElementById("name" + i).textContent = p.name);
+  document.getElementById("posenliste").textContent = sequenzen[name].join(", ") + " – dein Coach schaut zu.";
+}
+sequenzWahl.addEventListener("change", () => waehleSequenz(sequenzWahl.value));
+waehleSequenz("Balance");
 let nummer = 0, dauer = 20, gehalten = 0, letzterTakt = 0, laeuft = false;
 let ergebnisse = [];
 let fastFertig = false;
@@ -274,6 +374,7 @@ let aktiv = 0, sessionId = 0, profil = "Gast";
 function starteSession() {
   nummer = 0; dauer = 20; ergebnisse = posen.map(() => null);
   sessionId = Date.now();
+  zeigeFrage("");
   document.body.classList.add("aktiv", "laeuft");
   leere();
   dialog(false);
@@ -299,6 +400,69 @@ function naechstePose(vorweg = "") {
   startePose(vorweg);
 }
 
+// Nach der Session fragt der Coach: erst wie es war, dann wie es weitergeht
+let phase = "";
+const frageKarte = document.getElementById("frage");
+
+function zeigeFrage(neu, text) {
+  phase = neu;
+  frageKarte.hidden = !neu;
+  if (!neu) return;
+  document.getElementById("fragetext").textContent = text;
+  document.getElementById("wahl-gefuehl").hidden = neu !== "gefuehl";
+  document.getElementById("wahl-weiter").hidden = neu !== "weiter";
+}
+
+function naechsteSequenz() {
+  const namen = Object.keys(sequenzen);
+  return namen[(namen.indexOf(sequenz) + 1) % namen.length];
+}
+
+function frageWeiter(vorweg = "") {
+  const naechste = naechsteSequenz();
+  zeigeFrage("weiter", "Weiter mit " + naechste + " oder beenden?");
+  sage(vorweg + "Möchtest du weiter zur nächsten Session oder beenden?", true);
+}
+
+function verabschiede() {
+  zeigeFrage("");
+  sage("Bis zum nächsten Mal.", true);
+}
+
+// Speichert das Gefühl und vergleicht mit dem letzten Mal in derselben Session
+function merkeGefuehl(gefuehl) {
+  const gespeichert = lies("yoga-sessions", {});
+  const liste = gespeichert[profil] || [];
+  const heute = liste.find(x => x.id === sessionId);
+  if (!heute) return "";
+  const davor = liste.filter(x => x.id !== sessionId && x.sequenz === sequenz && x.gefuehl).at(-1);
+  heute.gefuehl = gefuehl;
+  speicher("yoga-sessions", gespeichert);
+  vergleich.replaceChildren(vergleich.children[0], vergleich.children[1], zeichneVerlauf(liste));
+  const stufe = { leicht: 1, mittel: 2, schwer: 3 };
+  if (!davor) return "Gemerkt. ";
+  const d = stufe[gefuehl] - stufe[davor.gefuehl];
+  return d < 0 ? "Das fiel dir besser als letztes Mal. " : d > 0 ? "Heute war es anstrengender als letztes Mal. " : "Wie beim letzten Mal. ";
+}
+
+// Antworten auf die Fragen
+function antworte(wort) {
+  if (sequenzen[wort]) return starteNeu(wort);
+  if (phase === "gefuehl") {
+    if (wort === "leicht" || wort === "mittel" || wort === "schwer") frageWeiter(merkeGefuehl(wort));
+    else if (wort === "weiter") frageWeiter();
+    else if (wort === "ende") verabschiede();
+  } else if (wort === "weiter") starteNeu(naechsteSequenz());
+  else if (wort === "wiederholen") starteNeu(sequenz);
+  else if (wort === "ende") verabschiede();
+}
+
+function starteNeu(name) {
+  waehleSequenz(name);
+  startKnopf.disabled = true;
+  starteSession();
+}
+
 function beende(vorweg = "") {
   laeuft = false;
   document.body.classList.remove("laeuft");
@@ -308,7 +472,14 @@ function beende(vorweg = "") {
   feedback.textContent = "";
   kippe("");
   document.getElementById("mitte").setAttribute("fill-opacity", 1);
-  sage(vorweg + "Fertig. " + speichereUndVergleiche(), true);
+  const bilanz = speichereUndVergleiche();
+  if (ergebnisse.every(e => !e)) {
+    zeigeFrage("weiter", "Weiter mit " + naechsteSequenz() + " oder beenden?");
+    sage(vorweg + bilanz + " Möchtest du weiter zur nächsten Session oder beenden?", true);
+  } else {
+    zeigeFrage("gefuehl", "Wie hat es sich angefühlt?");
+    sage(vorweg + "Fertig. " + bilanz + " Wie hat es sich angefühlt: leicht, mittel oder schwer?", true);
+  }
   startKnopf.textContent = "Neue Session";
   startKnopf.disabled = false;
 }
@@ -323,40 +494,69 @@ function speicher(schluessel, wert) {
 }
 profilFeld.value = lies("yoga-profil", "");
 
-// Zeigt eine Tabelle und gibt den gesprochenen Satz zurück
+const mittel = werte => werte.length ? Math.round(werte.reduce((x, y) => x + y, 0) / werte.length) : null;
+const schnittVon = eintrag => mittel(Object.values(eintrag.posen).map(x => x.prozent));
+
+// Verlaufskurve: ein Punkt je Session, gestrichelt der Gesamtdurchschnitt
+function zeichneVerlauf(eintraege) {
+  const gueltig = eintraege.filter(e => schnittVon(e) !== null);
+  const werte = gueltig.map(schnittVon);
+  const gefuehle = gueltig.slice(-12).map(e => e.gefuehl || "");
+  const zeige = werte.slice(-12);
+  const x = i => zeige.length === 1 ? 210 : 30 + i * 360 / (zeige.length - 1);
+  const y = w => 130 - w * 1.1;
+  const gesamt = mittel(werte);
+  const box = document.createElement("div");
+  box.innerHTML = `<h3>Verlauf – Durchschnitt aller Sessions: ${gesamt} %</h3>
+    <svg width="420" height="175" viewBox="0 0 420 175">
+      <line x1="30" x2="390" y1="${y(gesamt)}" y2="${y(gesamt)}" stroke="#8a8290" stroke-dasharray="4 4"/>
+      <polyline fill="none" stroke="#f2a488" stroke-width="3" points="${zeige.map((w, i) => x(i) + "," + y(w)).join(" ")}"/>
+      ${zeige.map((w, i) => `<polygon points="${x(i)},${y(w) - 7} ${x(i) + 7},${y(w) + 5} ${x(i) - 7},${y(w) + 5}" style="fill:var(--ich)"/>
+        <text x="${x(i)}" y="${y(w) - 12}" text-anchor="middle" font-size="11">${w} %</text>
+        <text x="${x(i)}" y="165" text-anchor="middle" font-size="10">${["leicht", "mittel", "schwer"].includes(gefuehle[i]) ? gefuehle[i] : "–"}</text>`).join("")}
+    </svg>`; // enthält nur selbst berechnete Zahlen
+  return box;
+}
+
+// Zeigt Tabelle, Rückblick und Verlauf und gibt den gesprochenen Satz zurück
 function speichereUndVergleiche() {
   if (ergebnisse.every(e => !e)) return "Es gab noch nichts zu speichern.";
-  const alle = lies("yoga-sessions", {});
-  const frueher = (alle[profil] || []).filter(x => x.id !== sessionId);
-  alle[profil] = [...frueher, { id: sessionId, posen: Object.fromEntries(
-    posen.map((p, i) => [p.name, ergebnisse[i]]).filter(([, e]) => e)) }];
-  speicher("yoga-sessions", alle);
+  const gespeichert = lies("yoga-sessions", {});
+  const frueher = (gespeichert[profil] || []).filter(x => x.id !== sessionId);
+  // ältere Einträge hießen noch "Krieger zwei"
+  frueher.forEach(x => { if (x.posen["Krieger zwei"]) { x.posen["Krieger II"] = x.posen["Krieger zwei"]; delete x.posen["Krieger zwei"]; } });
+  const heute = { id: sessionId, sequenz, posen: Object.fromEntries(
+    posen.map((p, i) => [p.name, ergebnisse[i]]).filter(([, e]) => e)) };
+  gespeichert[profil] = [...frueher, heute];
+  speicher("yoga-sessions", gespeichert);
 
   const tabelle = document.createElement("table");
   const zeile = (felder, art = "td") => {
     const tr = tabelle.insertRow();
     for (const feld of felder) tr.appendChild(document.createElement(art)).textContent = feld;
   };
-  zeile(["Pose", "Gehalten", "Genauigkeit", "Letztes Mal"], "th");
+  zeile(["Pose", "Gehalten", "Genauigkeit", "Letztes Mal", "Dein Durchschnitt"], "th");
   const saetze = [];
   posen.forEach((pose, i) => {
     const jetzt = ergebnisse[i];
     if (!jetzt) return;
-    const alt = [...frueher].reverse().find(x => x.posen[pose.name])?.posen[pose.name];
-    zeile([pose.name, jetzt.sekunden + " s", jetzt.prozent + " %", alt ? alt.prozent + " %" : "–"]);
+    const bisher = frueher.map(x => x.posen[pose.name]?.prozent).filter(w => w !== undefined);
+    const alt = bisher.at(-1);
+    zeile([pose.name, jetzt.sekunden + " s", jetzt.prozent + " %", alt === undefined ? "–" : alt + " %",
+      mittel([...bisher, jetzt.prozent]) + " %"]);
     let satz = pose.name + ": " + jetzt.prozent + " Prozent genau";
-    if (alt) {
-      const d = jetzt.prozent - alt.prozent;
+    if (alt !== undefined) {
+      const d = jetzt.prozent - alt;
       satz += d > 5 ? ", besser als beim letzten Mal" : d < -5 ? ", etwas schwächer als beim letzten Mal" : ", wie beim letzten Mal";
     }
     saetze.push(satz);
   });
-  const schnitt = liste => liste.length ? Math.round(liste.reduce((x, y) => x + y.prozent, 0) / liste.length) : null;
   const letzte = frueher.at(-1);
-  vergleich.replaceChildren(tabelle, zeichneRueckblick(
-    letzte ? schnitt(Object.values(letzte.posen)) : null,
-    schnitt(ergebnisse.filter(Boolean)), frueher.length + 1));
-  return saetze.join(". ") + ".";
+  const werte = gespeichert[profil].map(schnittVon).filter(w => w !== null);
+  vergleich.replaceChildren(tabelle,
+    zeichneRueckblick(letzte ? schnittVon(letzte) : null, schnittVon(heute), frueher.length + 1),
+    zeichneVerlauf(gespeichert[profil]));
+  return saetze.join(". ") + ". Dein Gesamtdurchschnitt liegt bei " + mittel(werte) + " Prozent.";
 }
 
 // Merkt sich Haltezeit und Anteil der Zeit, in der die Pose gestimmt hat
@@ -394,16 +594,12 @@ function zahlAus(text) {
 
 // Jede Bestätigung wird gesprochen, aber ohne Befehlswörter (das Mikrofon hört mit)
 function befehl(wort, sekunden = 10) {
-  // Nach dem Ende startet "wiederholen" die letzte Pose noch einmal
   if (!laeuft) {
-    if (wort === "wiederholen" && ergebnisse.length) {
-      laeuft = true;
-      startKnopf.disabled = true;
-      document.body.classList.add("laeuft");
-      startePose("Noch einmal. ");
-    }
+    if (phase) antworte(wort);
+    else if (sequenzen[wort]) starteNeu(wort);
     return;
   }
+  if (["leicht", "mittel", "schwer"].includes(wort) || sequenzen[wort]) return;
   if (wort === "weiter") naechstePose("Okay, nächste Pose. ");
   else if (wort === "wiederholen") startePose("Noch einmal. ");
   else if (wort === "länger" || wort === "kürzer") {
@@ -420,11 +616,12 @@ const Erkennung = window.SpeechRecognition || window.webkitSpeechRecognition;
 let mikro, hoert = false, mikroGesperrt = false, mikroFehler = "";
 
 // Wortanfang reicht, damit z. B. auch "kürze" oder "wiederhole" zählt
-const muster = { weiter: /^weiter$/, wiederholen: /^wiederhol/, "länger": /^länger/, "kürzer": /^(kürz|kirche$)/, ende: /^(stopp?|beende|beenden|ende)$/ };
+const muster = { weiter: /^weiter$/, wiederholen: /^wiederhol/, "länger": /^länger/, "kürzer": /^(kürz|kirche$)/, ende: /^(stopp?|beende|beenden|ende)$/, Balance: /^balance$/, Kraft: /^kraft$/, Dehnung: /^dehnung$/, leicht: /^leicht$/, mittel: /^mittel$/, schwer: /^schwer$/ };
 let verbraucht = {}, wartend = {}; // je Satz: schon ausgeführte Befehle und laufende Wartezeit
 
 function verarbeite(i, text, fertig, abgewartet = false) {
   clearTimeout(wartend[i]);
+  if (phase && speechSynthesis.speaking) return; // die Frage nennt die Antworten selbst
   mikroAnzeige.textContent = "Verstanden: „" + text.trim() + "“";
   const woerter = text.toLowerCase().split(/[^a-zäöüß0-9]+/);
   const funde = [];
@@ -482,13 +679,24 @@ function starteMikro() {
 }
 
 // ---------- Stimme ----------
+// "Microsoft Katja Online (Natural) - German" wird zu "Katja"
+function vorname(technisch) {
+  if (technisch.startsWith("Google")) return "Lea";
+  return technisch.replace(/^Microsoft /, "").split(/[ (]/)[0].replace("Multilingual", "");
+}
 function ladeStimmen() {
   const stimmen = speechSynthesis.getVoices().filter(v => v.lang.startsWith("de"));
   // natürlich klingende Stimmen zuerst
   const rang = v => v.name.includes("Natural") ? 0 : v.name.includes("Google") ? 1 : 2;
   stimmen.sort((a, b) => rang(a) - rang(b));
   const gewaehlt = stimmenListe.value;
-  stimmenListe.replaceChildren(...stimmen.map(v => new Option(v.name, v.name)));
+  const vergeben = {};
+  stimmenListe.replaceChildren(...stimmen.map(v => {
+    let name = vorname(v.name);
+    vergeben[name] = (vergeben[name] || 0) + 1;
+    if (vergeben[name] > 1) name += " " + vergeben[name];
+    return new Option(name, v.name);
+  }));
   if (stimmen.some(v => v.name === gewaehlt)) stimmenListe.value = gewaehlt;
 }
 speechSynthesis.onvoiceschanged = ladeStimmen;
@@ -535,13 +743,13 @@ function sage(text, sofort = false) {
 }
 
 function sprichJetzt(text, mitStimme) {
-  const aeusserung = new SpeechSynthesisUtterance(text);
+  const aeusserung = new SpeechSynthesisUtterance(text.replace(/Krieger II/g, "Krieger zwei"));
   aeusserung.lang = "de-DE";
   const stimme = speechSynthesis.getVoices().find(v => v.name === stimmenListe.value);
   if (mitStimme && stimme) aeusserung.voice = stimme;
-  const name = aeusserung.voice ? aeusserung.voice.name : "Standardstimme";
+  const name = aeusserung.voice ? vorname(aeusserung.voice.name) : "Standardstimme";
   aeusserung.onstart = () => { tonAnzeige.textContent = "Ton: spricht (" + name + ")"; dialog(true); };
-  aeusserung.onend = () => { tonAnzeige.textContent = "Ton: bereit"; dialog(false); };
+  aeusserung.onend = () => { tonAnzeige.textContent = "Ton: bereit"; dialog(false); if (phase && mikro) mikro.abort(); }; // Gehörtes verwerfen
   // Fällt die gewählte Stimme aus, noch einmal mit der Standardstimme versuchen
   aeusserung.onerror = (e) => {
     if (e.error === "canceled" || e.error === "interrupted") return;
@@ -560,7 +768,7 @@ setInterval(() => {
   if (!speechSynthesis.speaking) { sprichtSeit = 0; return; }
   speechSynthesis.resume();
   sprichtSeit ||= performance.now();
-  if (performance.now() - sprichtSeit > 20000) { speechSynthesis.cancel(); sprichtSeit = 0; }
+  if (performance.now() - sprichtSeit > 60000) { speechSynthesis.cancel(); sprichtSeit = 0; }
 }, 1000);
 
 // ---------- Tetraeder-Darstellung ----------
