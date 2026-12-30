@@ -34,6 +34,7 @@
 <p id="status">Bereit.</p>
 <p id="mikrostatus">Mikrofon: noch nicht gestartet</p>
 <p id="feedback"></p>
+<p id="tonstatus">Ton: bereit</p>
 <div id="vergleich"></div>
 <div id="buehne">
   <video id="video" autoplay playsinline muted></video>
@@ -56,6 +57,7 @@ const stimmenListe = document.getElementById("stimme");
 const mikroAnzeige = document.getElementById("mikrostatus");
 const profilFeld = document.getElementById("profil");
 const vergleich = document.getElementById("vergleich");
+const tonAnzeige = document.getElementById("tonstatus");
 const zeichner = new DrawingUtils(ctx);
 let erkenner;
 let letzteZeit = -1;
@@ -415,10 +417,14 @@ function sprich(text) {
 }
 
 function sage(text, sofort = false) {
-  if (sofort) speechSynthesis.cancel();
-  // Kurze Pause nach dem Abbrechen, sonst verschluckt der Browser die neue Ansage
   clearTimeout(sageSpaeter);
-  sageSpaeter = setTimeout(() => sprichJetzt(text, true), sofort ? 150 : 0);
+  if (sofort && (speechSynthesis.speaking || speechSynthesis.pending)) {
+    // Kurze Pause nach dem Abbrechen, sonst verschluckt der Browser die neue Ansage
+    speechSynthesis.cancel();
+    sageSpaeter = setTimeout(() => sprichJetzt(text, true), 200);
+  } else {
+    sprichJetzt(text, true);
+  }
 }
 
 function sprichJetzt(text, mitStimme) {
@@ -426,10 +432,16 @@ function sprichJetzt(text, mitStimme) {
   aeusserung.lang = "de-DE";
   const stimme = speechSynthesis.getVoices().find(v => v.name === stimmenListe.value);
   if (mitStimme && stimme) aeusserung.voice = stimme;
+  const name = aeusserung.voice ? aeusserung.voice.name : "Standardstimme";
+  aeusserung.onstart = () => tonAnzeige.textContent = "Ton: spricht (" + name + ")";
+  aeusserung.onend = () => tonAnzeige.textContent = "Ton: bereit";
   // Fällt die gewählte Stimme aus, noch einmal mit der Standardstimme versuchen
   aeusserung.onerror = (e) => {
-    if (mitStimme && e.error !== "canceled" && e.error !== "interrupted") sprichJetzt(text, false);
+    if (e.error === "canceled" || e.error === "interrupted") return;
+    tonAnzeige.textContent = "Ton-Fehler: " + e.error + " (" + name + ")";
+    if (mitStimme) sprichJetzt(text, false);
   };
+  tonAnzeige.textContent = "Ton: angefordert (" + name + ")";
   aktuelleAeusserung = aeusserung; // Verweis behalten, sonst geht sie manchmal verloren
   speechSynthesis.resume();
   speechSynthesis.speak(aeusserung);
